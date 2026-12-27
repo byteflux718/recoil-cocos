@@ -67,7 +67,7 @@ export function text(value: string, size: number, parent: Node, o: { tint?: stri
   l.useSystemFont = true;
   l.fontFamily = '"PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", "Microsoft JhengHei", system-ui, sans-serif';
   l.fontSize = size * SHARP;
-  l.lineHeight = size * SHARP * 1.35;
+  l.lineHeight = size * SHARP * 1.2;
   l.isBold = true;
   l.color = color(o.tint ?? '#fffdf6');
   if (o.line !== 0) {

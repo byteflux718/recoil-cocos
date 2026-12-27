@@ -105,8 +105,8 @@ export class Screen {
     this.open(() => {
       const { level } = this;
       this.stack([
-        [this.word(`第 ${level.no} 關`, 20), 30],
-        [this.word(level.name, 54, '#ffd23f', 5), 80],
+        [this.word(`第 ${level.no} 關`, 20), 34],
+        [this.word(level.name, 54, '#ffd23f', 5), 90],
         [this.word(goalText(level), 20), 34],
         [this.word(level.hint, 18, '#cdc4f2'), 34],
         [this.word(touch ? '按住螢幕拖曳就會開火' : '按住左鍵開火', 18, '#cdc4f2'), 48],
@@ -125,7 +125,7 @@ export class Screen {
       });
       this.stack([
         [this.word(`第 ${level.no} 關　${level.name}`, 20), 34],
-        [this.word('過關！', 54, '#ffd23f', 5), 84],
+        [this.word('過關！', 54, '#ffd23f', 5), 90],
         [stars, 116],
         [this.word(`花了 ${r.time.toFixed(1)} 秒，用了 ${r.shots} 發子彈`, 18), 48],
       ], '再玩一次');

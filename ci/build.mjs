@@ -1,7 +1,7 @@
 // 用命令列叫 Cocos Creator 打包。用法：node ci/build.mjs <編輯器資料夾> <平台> [上限分鐘]
 // 編輯器的離開碼 36 才是成功；編輯器也可能打包完不結束，所以有時間上限，最後以產物為準。
 import { spawn, spawnSync } from 'node:child_process';
-import { createWriteStream, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -74,6 +74,9 @@ p.stderr.destroy();
 log.end();
 
 const made = join(root, 'build', platform);
+// 官方網頁範本裡有瀏覽器不認得的 minimal-ui，會在主控台報錯；標題也換成遊戲名稱
+const page = join(made, 'index.html');
+if (existsSync(page)) writeFileSync(page, readFileSync(page, 'utf8').replace(/,minimal-ui=true/, '').replace(/<title>.*?<\/title>/, '<title>後座力：反方向</title>'));
 let bytes = 0;
 let files = 0;
 (function walk(d) {

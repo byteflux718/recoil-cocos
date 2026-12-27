@@ -79,14 +79,14 @@ try {
       const a = s.flip ? Math.PI / 2 - o.aim : o.aim;
       const [dx, dy] = [Math.cos(a), Math.sin(a)];
       if (f) {
-        if (o.fire) {
-          if (!held) await f.down(cx, cy);
-          await f.move(cx + dx * 44, cy + dy * 44);
-        } else if (held) await f.up(cx, cy);
+        if (o.fire) await Promise.all([held || f.down(cx, cy), f.move(cx + dx * 44, cy + dy * 44)]);
+        else if (held) await f.up(cx, cy);
       } else {
-        await page.mouse.move(s.at.x + dx * 120, s.at.y + dy * 120);
-        if (o.fire && !held) await page.mouse.down();
-        if (!o.fire && held) await page.mouse.up();
+        // 一起送出：雲端電腦沒有顯示卡，一格要很久，逐一等會來不及反應
+        await Promise.all([
+          page.mouse.move(s.at.x + dx * 120, s.at.y + dy * 120),
+          o.fire !== held && (o.fire ? page.mouse.down() : page.mouse.up()),
+        ]);
       }
       held = o.fire;
       if (!taken && s.n >= 3 && o.fire) {

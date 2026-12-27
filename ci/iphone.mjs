@@ -32,6 +32,10 @@ const report = () => {
   const seen = new Set();
   const once = (kind, value) => { const k = kind + JSON.stringify(value); if (!seen.has(k) && seen.size < 60) { seen.add(k); send(kind, value); } };
   HTMLCanvasElement.prototype.getContext = function (type, o) {
+    if (this.id === 'GameCanvas') {
+      if (type === 'webgl2' && location.search.includes('gl1')) return null;
+      if (location.search.includes('noaa') && o) o.antialias = false;
+    }
     const c = make.call(this, type, o);
     if (this.id !== 'GameCanvas' || !/webgl/.test(type) || gl) return c;
     gl = c;
@@ -66,12 +70,13 @@ const report = () => {
     const css = getComputedStyle(gl.canvas);
     send('統計', { ...count, 遺失: gl.isContextLost(), 緩衝: [gl.drawingBufferWidth, gl.drawingBufferHeight], 樣式: [css.display, css.visibility, css.opacity, css.backgroundColor], 框: gl.canvas.getBoundingClientRect() });
     for (const k in count) delete count[k];
-  }, 10000);
+  }, 4000);
   const g = make.call(document.createElement('canvas'), 'webgl');
   const d = g?.getExtension('WEBGL_debug_renderer_info');
   send('開頁', { WebGL: g && g.getParameter(d ? d.UNMASKED_RENDERER_WEBGL : g.RENDERER), UA: navigator.userAgent });
 };
 let phase = '';
+let lost;
 const t0 = Date.now();
 const say = (...a) => {
   const line = [`[${((Date.now() - t0) / 1000).toFixed(0)}s]`, ...a].join(' ');
@@ -95,6 +100,7 @@ const server = createServer(async (req, res) => {
     for await (const d of req) body += d;
     const [kind, value] = JSON.parse(body);
     if (value?.階段) phase = value.階段;
+    if (kind === '統計') lost = value.遺失;
     if (kind === '三角形') triangle++;
     say(kind, JSON.stringify(value));
     return res.end();
@@ -119,9 +125,15 @@ const visit = async (path, name, done, limit) => {
   await sim('io', phone, 'screenshot', `shots/${name}.png`);
 };
 let triangle = 0;
-await visit('/plain', '1-triangle', () => triangle >= 6, 60);
-await visit('/#debug', '2-first', () => phase === 'title', 75);
-phase = '';
-await visit('/?again#debug', '3-second', () => phase === 'title', 60);
-say(phase === 'title' ? '到了開始畫面' : '沒有到開始畫面');
-process.exit(phase === 'title' ? 0 : 1);
+await visit('/plain', '0-triangle', () => triangle >= 6, 45);
+const result = {};
+// 同一個網頁用不同的 WebGL 設定各開一次，看哪一種能正常顯示
+for (const [name, query] of [['webgl1', '?gl1'], ['no-antialias', '?noaa'], ['webgl1-no-antialias', '?gl1noaa'], ['original', '?x']]) {
+  phase = '';
+  lost = undefined;
+  await visit(`/${query}#debug`, name, () => phase === 'title' && lost !== undefined, 36);
+  result[name] = phase === 'title' && lost === false ? '正常' : `不正常（階段 ${phase || '無'}，中斷 ${lost}）`;
+  say(name, result[name]);
+}
+say('結果', JSON.stringify(result));
+process.exit(0);

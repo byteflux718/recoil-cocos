@@ -117,11 +117,11 @@ export class Screen {
     this.open(() => {
       const { level } = this;
       const stars = group('stars', this.body);
-      const gap = Math.min(120, (this.w - 24) / 3);
+      const gap = Math.min(120, this.room / 3);
       level.stars.forEach((s, i) => {
         const n = picture('star', stars, r.stars[i] ? '#ffd23f' : '#5c50a0');
         n.setPosition((i - 1) * gap, 18);
-        text(starText(s, 'comet'), 14, stars, { width: gap - 6 }).node.setPosition((i - 1) * gap, -32);
+        text(starText(s, 'comet'), 12, stars, { width: gap - 2 }).node.setPosition((i - 1) * gap, -32);
       });
       this.stack([
         [this.word(`第 ${level.no} 關　${level.name}`, 20), 34],
@@ -144,8 +144,12 @@ export class Screen {
     this.bar.active = false;
     this.show();
   }
+  /** 整疊可能會放大，文字的寬度要先扣掉放大的部分 */
+  private get room(): number {
+    return Math.min(620, (this.w - 24) / Math.min(1.35, this.w / 340));
+  }
   private word(value: string, size: number, tint?: string, line?: number): Node {
-    return text(value, size, this.body!, { tint, line, width: Math.min(this.w - 24, 620) }).node;
+    return text(value, size, this.body!, { tint, line, width: this.room }).node;
   }
   /** 由上往下排，整疊置中；螢幕太矮就整疊縮小 */
   private stack(rows: readonly (readonly [Node, number])[], label: string): void {

@@ -46,7 +46,7 @@ export async function open(browser, url, view, before) {
 }
 
 /**
- * 一根手指。Chromium 走 CDP，是瀏覽器真正的觸控輸入；WebKit 沒有這種介面，只能在網頁裡發出 TouchEvent。
+ * 一根手指。Chromium 走 CDP，是瀏覽器真正的觸控輸入；WebKit 沒有這種介面，只能在網頁裡發出同樣內容的事件。
  */
 export async function finger(page, engine) {
   if (engine === 'chromium') {
@@ -57,10 +57,11 @@ export async function finger(page, engine) {
   const send = (type) => (x, y) => page.evaluate(([kind, px, py]) => {
     const el = document.getElementById('GameCanvas') ?? document.querySelector('canvas');
     const w = window;
-    const at = kind === 'touchend' ? w.lastTouch : { clientX: px, clientY: py, pageX: px, pageY: py };
-    w.lastTouch = at;
-    const t = new Touch({ identifier: 7, target: el, ...at });
-    el.dispatchEvent(new TouchEvent(kind, { bubbles: true, cancelable: true, changedTouches: [t], touches: kind === 'touchend' ? [] : [t], targetTouches: kind === 'touchend' ? [] : [t] }));
+    // 電腦版 WebKit 不給網頁建立 Touch，所以用一般事件帶上同樣的欄位
+    const t = kind === 'touchend' ? w.lastTouch : { identifier: 7, target: el, clientX: px, clientY: py, pageX: px, pageY: py, screenX: px, screenY: py, force: 1 };
+    w.lastTouch = t;
+    const on = kind === 'touchend' ? [] : [t];
+    el.dispatchEvent(Object.assign(new Event(kind, { bubbles: true, cancelable: true }), { changedTouches: [t], touches: on, targetTouches: on }));
   }, [type, x, y]);
   return { down: send('touchstart'), move: send('touchmove'), up: send('touchend') };
 }

@@ -41,7 +41,8 @@ export class Main extends Component {
 
   private build(): void {
     this.controls = new Controls();
-    this.controls.touch = sys.isMobile;
+    // iPad 會自稱是電腦，所以也看主要的指標是不是手指
+    this.controls.touch = sys.isMobile || (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches);
     this.top = group('top', this.node);
     this.sky = picture('sky-tall', this.top);
     this.field = new Field(this.top, level.blocks.length);
@@ -162,7 +163,9 @@ export class Main extends Component {
           const out: { name: string; text: string; x: number; y: number; w: number; h: number }[] = [];
           const add = (n: Node, name: string, value: string) => {
             const b = n.getComponent(UITransform)!.getBoundingBoxToWorld();
-            out.push({ name, text: value, x: b.x, y: self.h - b.y - b.height, w: b.width, h: b.height });
+            // 畫布節點永遠在畫面正中央
+            const o = self.node.worldPosition;
+            out.push({ name, text: value, x: b.x - o.x + self.w / 2, y: self.h / 2 - (b.y - o.y) - b.height, w: b.width, h: b.height });
           };
           self.node.walk((n) => {
             if (!n.activeInHierarchy) return;

@@ -58,7 +58,12 @@ try {
   const cues = () => page.evaluate(() => __cues.splice(0).map((c) => c[0]));
   const shot = (tag) => page.screenshot({ path: `${out}/cocos-${name}-${tag}.png` });
   const phase = () => page.evaluate(() => __trial.phase);
-  const until = (p) => page.waitForFunction((x) => __trial.phase === x && !__trial.busy, p, { timeout: 20000 });
+  /** 失敗時說清楚卡在哪裡 */
+  const state = () => page.evaluate(() => JSON.stringify([__trial.phase, __trial.phaseT, __trial.busy, __trial.level, __trial.world.t, __trial.world.offer, __trial.world.over, ...__trial.boxes().filter((q) => q.name === 'button').map((q) => q.text)]));
+  const until = (p) => page.waitForFunction((x) => __trial.phase === x && !__trial.busy, p, { timeout: 30000 }).catch(async () => {
+    await shot('stuck').catch(() => {});
+    throw new Error(`等不到「${p}」：${await state()}`);
+  });
   const f = touch ? await finger(page, engine) : null;
   const tap = async (x, y) => {
     if (f) {
@@ -70,11 +75,10 @@ try {
   const button = async (text) => {
     // 進場動畫開始前是透明的，等它出現
     const find = (t) => __trial.boxes().filter((q) => q.name === 'button' && q.text === t && q.w > 0).at(-1);
-    const b = await page.waitForFunction(find, text, { timeout: 10000 }).catch(() => null);
+    const b = await page.waitForFunction(find, text, { timeout: 30000 }).catch(() => null);
     if (!b) {
       await shot('missing').catch(() => {});
-      const now = await page.evaluate(() => [__trial.phase, __trial.phaseT, __trial.busy, __trial.world.offer, __trial.world.over, ...__trial.boxes().filter((q) => q.name === 'button').map((q) => q.text)]);
-      throw new Error(`找不到按鈕「${text}」：${JSON.stringify(now)}`);
+      throw new Error(`找不到按鈕「${text}」：${await state()}`);
     }
     return b.jsonValue();
   };
@@ -94,7 +98,8 @@ try {
     let all = await boxes();
     // 整頁的介面蓋在遊戲資訊上面時，只看上面那一層
     // 提示本來就會暫時蓋在按鈕上
-    all = all.filter((b) => b.layer !== 'toast');
+    // 場上飄起來的得分數字本來就會經過別的字，main 也是
+    all = all.filter((b) => b.layer !== 'toast' && !/^[+-]?\d+$/.test(b.layer === 'field' ? b.text : ''));
     if (all.some((b) => b.layer === 'pages')) all = all.filter((b) => b.layer !== 'hud-layer');
     const bad = [];
     const hit = (a, b, pad) => a.x + pad < b.x + b.w && b.x + pad < a.x + a.w && a.y + pad < b.y + b.h && b.y + pad < a.y + a.h;
@@ -205,7 +210,14 @@ try {
         if (w.shards.length === 8) w.shards.forEach((g, i) => (g.i = i));
         return { p, t: w.t, x: q.x, y: q.y, vx: q.vx, vy: q.vy, n: w.course.shards, at: __trial.toScreen(q.x, q.y), left: w.shards[0]?.i, flip: l.flip, heavy: l.heavy, id: __trial.level, ready: q.heavyCd === 0, foes: w.enemies.map((e) => [e.x, e.y, e.vx, e.vy]), wait: __trial.phaseT };
       });
-      if (s.p === 'verdict' || s.p === 'dying') break;
+      if (s.p === 'verdict') break;
+      // 死亡的同一刻剛好升級時，會先選卡再結算（和 main 一樣），所以要等到結算才算完
+      if (s.p === 'dying') {
+        if (held) await (f ? f.up(cx, cy) : page.mouse.up());
+        held = false;
+        await page.waitForTimeout(100);
+        continue;
+      }
       if (s.p === 'picking') {
         if (held) await (f ? f.up(cx, cy) : page.mouse.up());
         held = false;

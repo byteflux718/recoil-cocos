@@ -42,14 +42,14 @@ jobs:
       - name: 安裝編輯器
         timeout-minutes: 30
         run: node ci/install.mjs "${{ runner.temp }}/cocos"
+      # 只用素材完全相同的快取。拿舊的來補會留下舊的圖片尺寸（圖改小後 Cocos 報錯誤 3300）
       - name: 匯入結果的快取
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             library/
             temp/
-          key: import-${{ runner.os }}-${{ matrix.platform }}-${{ hashFiles('assets/**', 'settings/**') }}
-          restore-keys: import-${{ runner.os }}-${{ matrix.platform }}-
+          key: import2-${{ runner.os }}-${{ matrix.platform }}-${{ hashFiles('assets/**', 'settings/**') }}
       - name: 打包
         timeout-minutes: 15
         run: node ci/build.mjs "${{ runner.temp }}/cocos" ${{ matrix.platform }} 12
@@ -83,10 +83,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { engine: chromium, phone: android, part: menu }
-          - { engine: chromium, phone: android, part: flow }
-          - { engine: webkit, phone: iphone, part: menu }
-          - { engine: webkit, phone: iphone, part: flow }
+          - { engine: webkit, part: menu, views: 367x646 390x844 844x390 desktop iphone }
+          - { engine: webkit, part: flow, views: 367x646 390x844 844x390 desktop iphone }
+          - { engine: chromium, part: menu, views: 367x646 390x844 844x390 desktop android }
+          # Chromium 沒有顯示卡時很慢，擠在一起自動玩家會來不及反應，所以一個尺寸一台
+          - { engine: chromium, part: flow, views: 367x646 }
+          - { engine: chromium, part: flow, views: 390x844 }
+          - { engine: chromium, part: flow, views: 844x390 }
+          - { engine: chromium, part: flow, views: desktop }
+          - { engine: chromium, part: flow, views: android }
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -107,14 +112,14 @@ jobs:
       - name: 走過每一頁、打完兩關
         run: |
           code=0
-          for v in 367x646 390x844 844x390 desktop ${{ matrix.phone }}; do node ci/e2e.mjs web ${{ matrix.engine }} $v ${{ matrix.part }} shots & done
+          for v in ${{ matrix.views }}; do node ci/e2e.mjs web ${{ matrix.engine }} $v ${{ matrix.part }} shots & done
           for j in $(jobs -p); do wait $j || code=1; done
           exit $code
       - name: 留下截圖
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: shots-${{ matrix.engine }}-${{ matrix.part }}
+          name: shots-${{ matrix.engine }}-${{ matrix.part }}-${{ strategy.job-index }}
           path: shots/
           retention-days: 14
 

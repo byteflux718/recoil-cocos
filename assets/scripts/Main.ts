@@ -497,7 +497,7 @@ export class Main extends Component {
     if (this.flash.active) alpha(this.flash, white);
     this.home?.update(dt);
     if (this.hud && this.phase !== 'verdict') this.hud.update(dt, this.world, levelStatus(this.world)!, this.controls.stick, this.controls.touch, this.phase === 'playing', this.toScreen);
-    if (this.phase === 'verdict') this.lightStars();
+    if (this.phase === 'verdict' && !this.clouds.busy) this.lightStars();
     if (this.phase === 'dying' && this.phaseT > 0.75) this.showVerdict();
   }
   private toWorld(x: number, y: number): { x: number; y: number } {

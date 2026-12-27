@@ -234,14 +234,16 @@ export class Field {
     Object.assign(this, { x, y, scale, flip, w, h });
     box(this.inside).setContentSize(w, h);
     this.root.setScale(scale, flip ? -scale : scale, 1);
+    for (const p of [this.dust, this.trail, this.fire, this.tips, this.rings, this.sparks, this.alarm, this.halo, this.aura, this.arrow, this.cross]) p.zoom = scale;
+    this.haloKey = '';
     this.root.angle = flip ? -90 : 0;
     ([[-900, -900, w + 1800, 900], [-900, h, w + 1800, 900], [-900, 0, 900, h], [w, 0, 900, h]] as const).forEach(([a, b, c, d], i) => {
       this.shades[i]!.setPosition(a, -b);
       this.shades[i]!.setScale(c / 8, d / 8, 1);
     });
-    // 框的素材外面多留了 8 單位給描邊
+    // 框的素材比場地大一圈描邊
     this.frame.setPosition(w / 2, -h / 2);
-    stretch(this.frame, w + 16, h + 16);
+    stretch(this.frame, w + 9, h + 9);
     this.stir = 1;
   }
   /** 換場地。首頁的示範沒有關卡 */

@@ -107,6 +107,9 @@ export class Pen {
   private g: Graphics;
   private c = C.ink as string;
   private a = 1;
+  private w = 1;
+  /** 這支筆所在的節點放大幾倍 */
+  zoom = 1;
   constructor(parent: Node, name = 'pen') {
     this.node = group(name, parent);
     this.g = this.node.addComponent(Graphics);
@@ -118,7 +121,7 @@ export class Pen {
   }
   set strokeStyle(c: string) { this.c = c; }
   set globalAlpha(a: number) { this.a = a; }
-  set lineWidth(w: number) { this.g.lineWidth = w; }
+  set lineWidth(w: number) { this.w = w; }
   set lineCap(_: string) { /* 固定是圓頭 */ }
   beginPath(): void { /* 描完或填完就會自己換新的 */ }
   moveTo(x: number, y: number): this { this.g.moveTo(x, -y); return this; }
@@ -166,8 +169,9 @@ export class Pen {
     mix.a = Math.round(a * 255);
     return mix;
   }
-  stroke(c = this.c, w = this.g.lineWidth, a = this.a): this {
-    this.g.lineWidth = w;
+  stroke(c = this.c, w = this.w, a = this.a): this {
+    // Cocos 的線往內柔邊，兩側各少半個像素。細線會因此變淡，所以補回來
+    this.g.lineWidth = w + pixel / this.zoom;
     this.g.strokeColor = this.ink(c, a);
     this.g.stroke();
     return this;
@@ -187,7 +191,12 @@ export interface Item { w: number; h: number; at(x: number, y: number): void }
 const FONT = '"PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", "Microsoft JhengHei", system-ui, sans-serif';
 /** 先用幾倍大小畫再縮小，高解析度螢幕才清楚 */
 let sharp = 2;
-export const setSharp = (dpr: number): void => { sharp = Math.max(2, Math.min(3, Math.ceil(dpr))); };
+/** 一個實際的像素是幾個畫面單位 */
+let pixel = 0.5;
+export const setSharp = (dpr: number): void => {
+  sharp = Math.max(2, Math.min(3, Math.ceil(dpr)));
+  pixel = 1 / dpr;
+};
 export interface Style { tint?: string; line?: number; ax?: number; left?: boolean }
 export function text(value: string, size: number, parent: Node, o: Style = {}): Label {
   const n = group('text', parent);

@@ -71,7 +71,11 @@ try {
     // 進場動畫開始前是透明的，等它出現
     const find = (t) => __trial.boxes().filter((q) => q.name === 'button' && q.text === t && q.w > 0).at(-1);
     const b = await page.waitForFunction(find, text, { timeout: 10000 }).catch(() => null);
-    if (!b) throw new Error(`找不到按鈕「${text}」`);
+    if (!b) {
+      await shot('missing').catch(() => {});
+      const now = await page.evaluate(() => [__trial.phase, __trial.phaseT, __trial.busy, __trial.world.offer, __trial.world.over, ...__trial.boxes().filter((q) => q.name === 'button').map((q) => q.text)]);
+      throw new Error(`找不到按鈕「${text}」：${JSON.stringify(now)}`);
+    }
     return b.jsonValue();
   };
   const press = async (text) => {

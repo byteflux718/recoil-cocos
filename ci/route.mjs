@@ -12,7 +12,7 @@ export function steer(s, k, route = ROUTE) {
   const ay = (dy / d) * v - s.vy;
   return { fire: Math.hypot(ax, ay) > 45, aim: Math.atan2(-ay, -ax), near: d };
 }
-/** 第 2 關：打最近的敵人，被貼近時重擊。s.foes 是 [x, y, vx, vy] */
+/** 第 2 關：打最近的敵人，被貼近時重擊。s.foes 是 [x, y, vx, vy]；有給 s.gems（[x, y]）時，敵人還遠就先去撿碎片 */
 export function fight(s) {
   let best = null;
   let near = Infinity;
@@ -26,7 +26,11 @@ export function fight(s) {
       best = Math.atan2(y + vy * lead - s.y, x + vx * lead - s.x);
     }
   }
+  if (s.gems?.length && near > 230) {
+    const at = s.gems.reduce((a, b) => (Math.hypot(a[0] - s.x, a[1] - s.y) < Math.hypot(b[0] - s.x, b[1] - s.y) ? a : b));
+    return { ...steer(s, 0, [at]), heavy: false };
+  }
   // 沒有敵人時開一槍一槍回到中間
   if (best === null) return { ...steer(s, 0, [[520, 280]]), heavy: false };
-  return { fire: true, aim: best, near, heavy: s.ready && (close >= 2 || near < 85) };
+  return { fire: true, aim: best, near, heavy: s.ready && (close >= 2 || near < (s.gems ? 170 : 85)) };
 }

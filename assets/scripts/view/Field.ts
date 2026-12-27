@@ -10,7 +10,7 @@ import type { Level } from '../sim/levels';
 import { clamp, lerp } from '../sim/rules';
 import type { Enemy, GameEvent, World } from '../sim/types';
 import type { ArtName } from './art';
-import { alpha, box, C, color, group, has, panel, Pen, picture, Pool, say, stretch, swap, text } from './kit';
+import { notch, alpha, box, C, color, group, has, panel, Pen, picture, Pool, say, stretch, swap, text } from './kit';
 
 const DEG = 180 / Math.PI;
 const TAU = Math.PI * 2;
@@ -573,7 +573,7 @@ export class Field {
     if (!world.demo) {
       // 重擊的冷卻環：滿一圈就能用
       const ready = 1 - p.heavyCd / Math.max(HEAVY.cooldown, world.gun.heavyCd);
-      const key = ready.toFixed(2);
+      const key = `${notch(ready)}`;
       if (this.haloKey !== key) {
         this.haloKey = key;
         this.halo.clear();

@@ -36,6 +36,8 @@ export const box = (n: Node): UITransform => n.getComponent(UITransform)!;
 export function alpha(n: Node, a: number): void {
   (n.getComponent(UIOpacity) ?? n.addComponent(UIOpacity)).opacity = Math.round(a * 255);
 }
+/** 冷卻進度分成一百格，變了才重畫。用捨去：四捨五入的話，快好和好了會變成同一格，好了卻不重畫 */
+export const notch = (k: number): number => Math.floor(k * 100);
 /** 圖片節點：大小和定位點照素材表，所以位置直接用場地座標 */
 export function picture(name: ArtName, parent: Node, tint?: string): Node {
   const n = group(name, parent);

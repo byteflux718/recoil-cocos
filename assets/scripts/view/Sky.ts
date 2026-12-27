@@ -1,4 +1,4 @@
-import { Node } from 'cc';
+import { Graphics, Mask, Node } from 'cc';
 import type { ArtName } from './art';
 import { group, paint, Pen, picture, Pool } from './kit';
 
@@ -139,24 +139,71 @@ class Layers {
 }
 
 /** 首頁和關卡的背景。用到哪個場景才建立哪個 */
+/** 換景要多久，和 main 一樣 */
+const WIPE = 0.5;
 export class Sky {
   readonly root: Node;
   private made = new Map<SceneId, Layers>();
   private now: Layers | null = null;
   private w = 1;
   private h = 1;
+  /** 換景：新的背景放在這個遮罩裡，斜邊由左往右擦過去 */
+  private curtain: Node;
+  private edge: Graphics;
+  private old: Layers | null = null;
+  private wiped = 0;
+  private last = 0;
   constructor(parent: Node) {
     this.root = group('sky', parent);
+    this.curtain = group('curtain', this.root);
+    const mask = this.curtain.addComponent(Mask);
+    mask.type = Mask.Type.GRAPHICS_STENCIL;
+    this.edge = mask.subComp as Graphics;
+    this.curtain.active = false;
   }
-  show(id: SceneId): void {
+  /** 目前是不是正在換景，測試用 */
+  get wiping(): boolean {
+    return this.old !== null;
+  }
+  private settle(): void {
+    if (!this.old) return;
+    this.old.root.active = false;
+    this.old = null;
+    this.now!.root.setParent(this.root);
+    this.curtain.active = false;
+  }
+  private wipe(): void {
+    const { w, h, edge } = this;
+    const lean = h * 0.35;
+    const x = -20 + (this.wiped / WIPE) * (w + lean + 40);
+    edge.clear();
+    edge.moveTo(-lean - 60, 20);
+    edge.lineTo(x, 20);
+    edge.lineTo(x - lean, -h - 20);
+    edge.lineTo(-lean - 60, -h - 20);
+    edge.close();
+    edge.fill();
+  }
+  show(id: SceneId, wipe = false): void {
+    this.settle();
     let s = this.made.get(id);
     if (!s) {
       this.made.set(id, (s = new Layers(this.root, SCENES[id])));
       s.resize(this.w, this.h);
     }
     if (this.now === s) return;
-    if (this.now) this.now.root.active = false;
     s.root.active = true;
+    if (this.now && wipe) {
+      this.old = this.now;
+      this.wiped = 0;
+      this.curtain.active = true;
+      this.curtain.setSiblingIndex(this.root.children.length - 1);
+      s.root.setParent(this.curtain);
+      this.now = s;
+      this.wipe();
+      return;
+    }
+    if (this.now) this.now.root.active = false;
     this.now = s;
   }
   resize(w: number, h: number): void {
@@ -167,6 +214,13 @@ export class Sky {
   /** (x, y) 是船在畫面上的位置，往反方向移；kick 是震動；time 讓雲慢慢飄 */
   draw(x: number, y: number, kickX: number, kickY: number, time: number): void {
     this.now?.draw(x, y, kickX, kickY, time);
+    const dt = Math.min(1 / 30, Math.max(0, time - this.last));
+    this.last = time;
+    if (!this.old) return;
+    this.old.draw(x, y, kickX, kickY, time);
+    this.wiped += dt;
+    if (this.wiped >= WIPE) this.settle();
+    else this.wipe();
   }
 }
 

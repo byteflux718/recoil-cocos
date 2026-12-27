@@ -4,7 +4,7 @@ import type { Level } from '../sim/levels';
 import { clamp } from '../sim/rules';
 import type { World } from '../sim/types';
 import type { ArtName } from './art';
-import { alpha, Button, C, color, enter, group, paint, panel, Pen, picture, say, stretch, swap, text, tween, Tween, Words } from './kit';
+import { notch, alpha, Button, C, color, enter, group, paint, panel, Pen, picture, say, stretch, swap, text, tween, Tween, Words } from './kit';
 import type { LevelLayout } from './layout';
 import { clampMin, type Stage } from './stage';
 
@@ -48,6 +48,8 @@ export class Hud {
   private heavy: Pen;
   private heavyText: Label;
   private heavyKey = '';
+  /** 重擊鈕現在畫的是不是「好了」的樣子 */
+  lit = false;
   private at: LevelLayout;
   private shown = '';
 
@@ -238,15 +240,16 @@ export class Hud {
     // 這裡只管字。main 是整顆鈕一起變淡，字底下的顏色不會透上來，所以字要濃一點才像
     alpha(this.heavy.node, 1 - (1 - see) ** 2);
     this.heavy.fade = see;
-    const key = `${k.toFixed(2)}/${p.charging}/${see}`;
+    const key = `${notch(k)}/${p.charging}/${see}`;
     if (key === this.heavyKey) return;
     // 冷卻好的那一刻跳一下
-    if (k >= 1 && this.heavyKey && !this.heavyKey.startsWith('1.00')) {
+    if (k >= 1 && this.heavyKey && !this.lit) {
       const { node } = this.heavy;
       node.setScale(1.25, 1.25, 1);
       tween(node).to(0.35, { scale: node.scale.clone().set(1, 1, 1) }, { easing: 'elasticOut' }).start();
     }
     this.heavyKey = key;
+    this.lit = k >= 1;
     const r = h.size / 2;
     const small = p.charging ? 0.88 : 1;
     this.heavy.clear();

@@ -208,9 +208,10 @@ try {
         const { world: w, phase: p, layout: l } = __trial;
         const q = w.player;
         if (w.shards.length === 8) w.shards.forEach((g, i) => (g.i = i));
-        return { p, steps: __trial.log.length, t: w.t, x: q.x, y: q.y, vx: q.vx, vy: q.vy, n: w.course.shards, at: __trial.toScreen(q.x, q.y), left: w.shards[0]?.i, flip: l.flip, heavy: l.heavy, id: __trial.level, ready: q.heavyCd === 0, foes: w.enemies.map((e) => [e.x, e.y, e.vx, e.vy]), wait: __trial.phaseT };
+        return { p, steps: __trial.log.length, t: w.t, x: q.x, y: q.y, vx: q.vx, vy: q.vy, n: w.course.shards, at: __trial.toScreen(q.x, q.y), left: w.shards[0]?.i, flip: l.flip, heavy: l.heavy, id: __trial.level, ready: q.heavyCd === 0, lit: __trial.lit, still: p === 'playing' && !w.course.result, foes: w.enemies.map((e) => [e.x, e.y, e.vx, e.vy]), wait: __trial.phaseT };
       });
       if (s.p === 'verdict') break;
+      if (s.id === 'w1-2' && s.still && s.lit !== null && s.t > 0.2) s.lit === s.ready ? seen.add(s.lit) : wrong++;
       // 死亡的同一刻剛好升級時，會先選卡再結算（和 main 一樣），所以要等到結算才算完
       if (s.p === 'dying') {
         if (held) await (f ? f.up(cx, cy) : page.mouse.up());
@@ -277,6 +278,9 @@ try {
   };
   let picked = 0;
   let heavies = 0;
+  /** 重擊鈕看起來好了沒，和規則不一樣的次數 */
+  let wrong = 0;
+  const seen = new Set();
   const finish = async (id, photo) => {
     await play(photo);
     // 沒打過就重來，最多三次：雲端電腦一格很久，自動玩家偶爾會來不及
@@ -351,6 +355,7 @@ try {
     const can = await page.evaluate(() => navigator.maxTouchPoints > 0);
     check(can ? '重擊、亮星星時有震動' : '不能震動的環境安靜略過', can ? buzz.some((b) => b?.[0] === 15) && (heavies === 0 || buzz.some((b) => b?.[0] === 22)) : buzz.length === 0, { 重擊: heavies, 震動: [...new Set(buzz.map(String))] });
     }
+    if (touch) check('重擊鈕的樣子和實際冷卻一致', wrong === 0 && seen.has(true) && (heavies === 0 || seen.has(false)), { 不一致: wrong });
     console.log(`[${name}] 選卡 ${picked} 次`);
     await press('回地圖');
     await until('map');

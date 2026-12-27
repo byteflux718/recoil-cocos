@@ -208,7 +208,7 @@ try {
         const { world: w, phase: p, layout: l } = __trial;
         const q = w.player;
         if (w.shards.length === 8) w.shards.forEach((g, i) => (g.i = i));
-        return { p, t: w.t, x: q.x, y: q.y, vx: q.vx, vy: q.vy, n: w.course.shards, at: __trial.toScreen(q.x, q.y), left: w.shards[0]?.i, flip: l.flip, heavy: l.heavy, id: __trial.level, ready: q.heavyCd === 0, foes: w.enemies.map((e) => [e.x, e.y, e.vx, e.vy]), wait: __trial.phaseT };
+        return { p, steps: __trial.log.length, t: w.t, x: q.x, y: q.y, vx: q.vx, vy: q.vy, n: w.course.shards, at: __trial.toScreen(q.x, q.y), left: w.shards[0]?.i, flip: l.flip, heavy: l.heavy, id: __trial.level, ready: q.heavyCd === 0, foes: w.enemies.map((e) => [e.x, e.y, e.vx, e.vy]), wait: __trial.phaseT };
       });
       if (s.p === 'verdict') break;
       // 死亡的同一刻剛好升級時，會先選卡再結算（和 main 一樣），所以要等到結算才算完
@@ -248,7 +248,10 @@ try {
           await page.waitForTimeout(30);
           await f.up(s.heavy.x, s.heavy.y);
           o.fire = false;
-          heavies++;
+          // 點下去的瞬間剛好跳出選卡或結算時不算（main 也會清掉）；還在玩就一定要收到
+          const got = await page.waitForFunction((n) => (__trial.phase !== 'playing' ? 'gone' : __trial.log.slice(n).some((e) => e[0] === 1 && e[2] & 2) && 'yes'), s.steps, { timeout: 8000 }).then((h) => h.jsonValue(), () => 'no');
+          if (got === 'no') throw new Error(`點了重擊鈕，遊戲沒收到：${await state()}`);
+          if (got === 'yes') heavies++;
         }
       } else {
         // 一起送出：雲端電腦沒有顯示卡，一格要很久，逐一等會來不及反應

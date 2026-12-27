@@ -83,8 +83,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { engine: chromium, phone: android }
-          - { engine: webkit, phone: iphone }
+          - { engine: chromium, phone: android, part: menu }
+          - { engine: chromium, phone: android, part: flow }
+          - { engine: webkit, phone: iphone, part: menu }
+          - { engine: webkit, phone: iphone, part: flow }
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -102,17 +104,17 @@ jobs:
         run: |
           (cd ci && npm ci && npm run typecheck && npx playwright install --with-deps ${{ matrix.engine }})
           sudo apt-get install -y -q fonts-noto-cjk
-      - name: 從頭打到過關
+      - name: 走過每一頁、打完兩關
         run: |
           code=0
-          for v in 367x646 390x844 844x390 desktop ${{ matrix.phone }}; do node ci/e2e.mjs web ${{ matrix.engine }} $v shots & done
+          for v in 367x646 390x844 844x390 desktop ${{ matrix.phone }}; do node ci/e2e.mjs web ${{ matrix.engine }} $v ${{ matrix.part }} shots & done
           for j in $(jobs -p); do wait $j || code=1; done
           exit $code
       - name: 留下截圖
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: shots-${{ matrix.engine }}
+          name: shots-${{ matrix.engine }}-${{ matrix.part }}
           path: shots/
           retention-days: 14
 

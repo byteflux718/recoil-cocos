@@ -40,9 +40,10 @@ export interface Room {
   page: Edges;
   /** 關卡的版面要留的邊 */
   play: Edges;
-  /** 右上角的按鈕：整頁介面的靜音鈕右上角、手機橫向關卡的按鈕上緣 */
+  /** 右上角的按鈕：整頁介面的靜音鈕右上角 */
   tools: { x: number; y: number };
-  sideY: number;
+  /** 瀏海以下、膠囊左邊還能用的地方從哪裡開始 */
+  top: number;
   capsule: Box | null;
 }
 export function roomOf(w: number, h: number): Room {
@@ -51,13 +52,14 @@ export function roomOf(w: number, h: number): Room {
   const safe: Edges = s ? { top: s[0]!, right: s[1]!, bottom: s[2]!, left: s[3]! }
     : { left: Math.max(0, area.x), right: Math.max(0, w - area.x - area.width), bottom: Math.max(0, area.y), top: Math.max(0, h - area.y - area.height) };
   const cap = capsule(w, safe.top);
-  if (!cap) return { page: safe, play: safe, tools: { x: w - safe.right, y: safe.top }, sideY: safe.top + 8, capsule: null };
+  if (!cap) return { page: safe, play: safe, tools: { x: w - safe.right, y: safe.top }, top: safe.top, capsule: null };
   const under = cap.y + cap.h;
   if (w > h && h <= 520) {
-    // 手機橫向：高度寶貴，改成整個版面往左讓；按鈕放在膠囊下面
+    // 手機橫向：高度寶貴，改成整個版面往左讓；整頁介面的靜音鈕放在膠囊下面
     const right = Math.max(safe.right, w - cap.x + 6);
-    return { page: { ...safe, right: Math.max(safe.right, right - 62) }, play: { ...safe, right: Math.max(safe.right, right - 52) }, tools: { x: w - safe.right, y: under - 8 }, sideY: under + 8, capsule: cap };
+    const page = { ...safe, right: Math.max(safe.right, right - 62) };
+    return { page, play: { ...safe, right }, tools: { x: w - page.right, y: under - 8 }, top: safe.top, capsule: cap };
   }
   const page = { ...safe, top: Math.max(safe.top, under + 4) };
-  return { page, play: page, tools: { x: w - safe.right, y: page.top - 10 }, sideY: page.top + 8, capsule: cap };
+  return { page, play: page, tools: { x: w - safe.right, y: page.top - 10 }, top: safe.top, capsule: cap };
 }

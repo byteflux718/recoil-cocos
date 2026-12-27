@@ -1,8 +1,9 @@
-import { _decorator, Component, EventKeyboard, game, Game, Input, input, KeyCode, Label, Node, ResolutionPolicy, screen, sys, tween, UITransform, view } from 'cc';
+import { _decorator, Component, EventKeyboard, game, Game, Input, input, KeyCode, Label, Node, Rect, ResolutionPolicy, screen, sys, tween, UIOpacity, UITransform, view } from 'cc';
 import { Controls } from './Controls';
 import { Demo } from './fx/demo';
 import { LEVELS, levelStatus, levelUnlocked, nextLevel, recordResult, unlockText, type CampaignProgress, type LevelResult } from './sim/campaign';
 import { STEP } from './sim/config';
+import { gainXp, xpNeed } from './sim/growth';
 import type { Level } from './sim/levels';
 import { clamp } from './sim/rules';
 import type { World } from './sim/types';
@@ -80,8 +81,8 @@ export class Main extends Component {
   private acc = 0;
   private time = 0;
   private toneIn = 8;
-  /** 自動測試用：每一步的輸入；出聲和震動的紀錄 */
-  private log: [number, number, number, number][] | null = null;
+  /** 自動測試用：每一步的輸入，格式和 main 的操作紀錄相同，可以拿去重播 */
+  private log: number[][] | null = null;
 
   start(): void {
     void loadArt().then(() => this.build());
@@ -188,6 +189,7 @@ export class Main extends Component {
     if (phase === 'paused') this.showPause();
     if (phase === 'picking') this.showPick();
     if (phase === 'verdict') this.showVerdict(true);
+    this.hud!.rest(phase === 'playing');
   }
   private setHud(): void {
     const { w, h } = this.stage;
@@ -203,8 +205,10 @@ export class Main extends Component {
     this.phaseT = 0;
     const inGame = p === 'playing' || p === 'picking' || p === 'paused' || p === 'dying' || p === 'verdict';
     this.tools.place(this.stage, inGame ? this.at : null, p === 'playing', isMuted(this.settings));
-    // 選卡時整個畫面都是卡片，按鈕讓開；結算時資訊收起來
-    this.hudLayer.active = inGame && p !== 'verdict';
+    // 選卡時整個畫面都是卡片，按鈕退到後面
+    alpha(this.tools.root, p === 'picking' ? 0.25 : 1);
+    this.hudLayer.active = inGame;
+    this.hud?.rest(p === 'playing');
     this.music();
   }
   /** 現在該放哪一首、要不要悶住。結算沿用同一首，馬上重來時音樂不會斷 */
@@ -287,16 +291,18 @@ export class Main extends Component {
     const n = this.brief!.root;
     n.setPosition(0, -this.stage.h);
     tween(n).to(0.34, { position: n.position.clone().set(0, 0, 0) }, { easing: 'quartOut' }).call(() => {
-      // 蓋滿之後下面的畫面就不用留
+      // 蓋滿之後下面的畫面就不用畫
       this.verdict?.root.destroy();
       this.verdict = null;
+      if (this.map && this.brief) this.map.root.active = false;
     }).start();
   }
   private closeBrief(): void {
     const old = this.brief;
     if (!old) return;
     this.brief = null;
-    if (!this.map) this.showMapUnder(old.root);
+    if (this.map) this.map.root.active = true;
+    else this.showMapUnder(old.root);
     this.setPhase('map');
     this.slideAway(old.root);
   }
@@ -389,6 +395,7 @@ export class Main extends Component {
     this.sound.ui();
     this.pick!.taken(i, () => {
       choose(this.world, i);
+      this.log?.push([-1, i]);
       this.pick?.root.destroy();
       this.pick = null;
       if (this.world.offer) this.openPick();
@@ -474,7 +481,9 @@ export class Main extends Component {
     this.map?.update(this.time);
     this.brief?.update(this.time);
     // 被整頁介面蓋住時不用算下面的
-    if (phase === 'map' || (phase === 'brief' && this.phaseT > 0.4)) return;
+    const covered = phase === 'map' || (phase === 'brief' && this.phaseT > 0.4);
+    this.sky.root.active = this.field.root.active = !covered;
+    if (covered) return;
     if (phase === 'paused' && this.phaseT > 0.1) return;
     if (phase === 'picking' && this.phaseT >= ARM_POINTER && this.phaseT - dt < ARM_POINTER) this.pick?.arm();
 
@@ -517,7 +526,7 @@ export class Main extends Component {
       const order = demo ? demo.input(STEP) : this.controls.read(this.toScreen(p.x, p.y));
       if (!demo) {
         if (this.place.flip) order.aim = Math.PI / 2 - order.aim;
-        this.log?.push([1, order.aim, order.fire ? 1 : 0, order.heavy ? 1 : 0]);
+        this.log?.push([1, order.aim, (order.fire ? 1 : 0) | (order.heavy ? 2 : 0) | (order.cancel ? 4 : 0)]);
       }
       step(world, order, STEP);
       this.field.consume(world.events);
@@ -604,23 +613,38 @@ export class Main extends Component {
         get progress() { return self.progress; },
         get field() { return self.field; },
         toScreen: self.toScreen,
+        cheat: (what: 'win' | 'fail' | 'levelUp') => {
+          const w = self.world;
+          const p = w.player;
+          if (what === 'levelUp') gainXp(w, w.growth!.need + xpNeed(w.growth!.level + 1));
+          else if (what === 'win') Object.assign(w.course!, { t: 18.4, hurts: 1, outro: 0.01 });
+          else {
+            Object.assign(p, { hp: 1, invuln: 0 });
+            w.enemyShots.push({ x: p.x, y: p.y, px: p.x, py: p.y, vx: 0, vy: 0, r: 40, dead: false, age: 1 });
+          }
+        },
         startLevel: (id: string) => self.startLevel(LEVELS.find((l) => l.id === id)!),
-        /** 畫面上每段文字和按鈕的位置，檢查有沒有超出畫面或重疊 */
+        /** 畫面上每段文字和按鈕的位置，檢查有沒有超出畫面或重疊。scroll 是跟著地圖捲動的 */
         boxes: () => {
-          const out: { name: string; text: string; x: number; y: number; w: number; h: number }[] = [];
-          const add = (n: Node, name: string, value: string) => {
-            const b = n.getComponent(UITransform)!.getBoundingBoxToWorld();
-            // 畫布節點永遠在畫面正中央
-            const o = self.node.worldPosition;
-            const { w, h } = self.stage;
-            out.push({ name, text: value, x: b.x - o.x + w / 2, y: h / 2 - (b.y - o.y) - b.height, w: b.width, h: b.height });
-          };
-          self.node.walk((n) => {
-            if (!n.activeInHierarchy) return;
+          const out: { name: string; text: string; layer: string; scroll: boolean; x: number; y: number; w: number; h: number }[] = [];
+          const o = self.node.worldPosition;
+          const { w, h } = self.stage;
+          const walk = (n: Node, layer: string, scroll: boolean): void => {
+            if (!n.activeInHierarchy || n.getComponent(UIOpacity)?.opacity === 0) return;
             const l = n.getComponent(Label);
-            if (l && l.string) add(n, 'text', l.string);
-            else if (n.name.startsWith('button:')) add(n, 'button', n.name.slice(7));
-          });
+            const button = n.name.startsWith('button:');
+            if (l?.string || button) {
+              // getBoundingBoxToWorld 會把子節點也算進去，所以自己換算
+              const t = n.getComponent(UITransform)!;
+              // 文字節點上下有空白，只算字本身的高度
+              const high = l && !button ? (l.string.split('\n').length - 1) * l.lineHeight + l.fontSize : t.height;
+              const b = new Rect(-t.anchorX * t.width, -t.anchorY * t.height + (t.height - high) / 2, t.width, high).transformMat4(n.worldMatrix);
+              // 畫布節點永遠在畫面正中央
+              out.push({ name: button ? 'button' : 'text', text: button ? n.name.slice(7) : l!.string, layer, scroll, x: b.x - o.x + w / 2, y: h / 2 - (b.y - o.y) - b.height, w: b.width, h: b.height });
+            }
+            for (const c of n.children) walk(c, layer, scroll || n.name === 'content');
+          };
+          for (const n of self.top.children) walk(n, n.name, false);
           return out;
         },
       },

@@ -341,6 +341,7 @@ export class Field {
     const open = exitOpen(world) || c.outro > 0 || c.result?.win === true;
     swap(this.exit, open ? 'exit-open' : 'exit-shut');
     swap(this.sign, open ? 'flag' : 'lock');
+    this.exit.setPosition(goal.x, -goal.y);
     this.exit.angle = open ? -time * 0.5 * DEG : 0;
     const hop = open ? Math.abs(Math.sin(time * 4)) * 4 : 0;
     // 旗子往畫面的上方跳

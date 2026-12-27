@@ -34,7 +34,7 @@ export class Brief {
     const goal = new Words(goalText(l), goalSize, body);
     const rightW = narrow ? w - 40 - 138 : 400;
     const hintSize = narrow ? Math.min(17, w * 0.042) : flat ? 16 : 17;
-    const hint = new Words(l.hint, hintSize, body, { max: rightW, lh: 1.4 });
+    const hint = new Words(l.hint, hintSize, body, { max: rightW, lh: 1.4, left: true });
     const notes = [l.heavy ? '' : '不能用重擊', l.upgrades ? '撿碎片可以升級' : ''].filter(Boolean).join('　');
     const note = new Words(notes, flat ? 15 : 16, body, { tint: C.pop });
 
@@ -51,7 +51,11 @@ export class Brief {
         const n = picture(had?.[i] ? 'star-on' : 'star-off', stars);
         n.setPosition(x + star / 2, -y);
         n.setScale(star / 27, star / 27, 1);
-        const t = new Words(starText(c, 'comet'), fs, stars);
+        // 窄的手機放不下就把字縮小一點
+        const room = width - x - star - 9 - 16;
+        const line = starText(c, 'comet');
+        const need = new Words(line, fs, stars);
+        const t = need.w <= room ? need : (need.node.destroy(), new Words(line, (fs * room) / need.w, stars));
         t.at(x + star + 9, y - t.h / 2);
         enter(n, 0.22 + i * 0.07, { k: 0.2, t: 0.3 });
       });
@@ -71,9 +75,9 @@ export class Brief {
       ['彗星', '？', '？', '？'].forEach((name, i) => {
         const b = new Button(i ? `鎖住的船${i}` : '彗星', body, i ? 'pick-off' : 'pick-on', pw, ph, i ? tap.none : () => {});
         const n = picture(i ? `hull-x${i as 1 | 2 | 3}` : 'hull', b.face);
-        n.setScale(hull / 66, hull / 66, 1);
+        n.setScale(hull, hull, 1);
         n.setPosition(0, ph / 2 - hullY);
-        const t = new Words(name, flat ? 15 : 16, b.face);
+        const t = new Words(name, flat ? 15 : 16, b.face, { tint: i ? C.dim : C.ink });
         t.at(-t.w / 2, textY - ph / 2 - t.h / 2);
         b.at(x0 + i * (pw + gap), y);
       });
@@ -100,12 +104,17 @@ export class Brief {
       stars.setPosition(138, -(y + rows - boxH));
       starBox(wide - 138);
       y += rows + 10;
-      ships(wide / 2, y, (wide - 24) / 4, 91, 8, 62, 31, 66);
+      ships(wide / 2, y, (wide - 24) / 4, 91, 8, 46 / 56, 31, 66);
       y += 91 + 8 + 22.4 + 14;
       go.at((wide - 220) / 2, y);
       back.at((wide - back.w) / 2, y + 74);
       total = y + 74 + back.h;
-      body.setPosition(20, -(page.top + (h - page.top - page.bottom - total) / 2));
+      // 矮的手機放不下時先往上移（左上角的關卡名不會碰到右邊的膠囊），還是不夠才整組縮小
+      const floor = h - page.bottom - 2;
+      const k = Math.min(1, (floor - s.room.top - 4) / total);
+      const y0 = page.top + (h - page.top - page.bottom - total) / 2;
+      body.setScale(k, k, 1);
+      body.setPosition(20 + (wide * (1 - k)) / 2, -Math.max(s.room.top + 4, Math.min(y0, floor - total * k)));
     } else if (flat) {
       const wide = w - page.left - page.right - 90;
       const col = (wide - 22) / 2;
@@ -120,7 +129,7 @@ export class Brief {
       mapAt(0, 0, col, mh);
       const y = mh + 6;
       const pw = Math.min(78, (col - 21) / 4);
-      ships(col / 2, y, pw, 73, 7, Math.min(54, pw - 24), 23, 52);
+      ships(col / 2, y, pw, 73, 7, Math.min(38 / 56, (pw - 24) / 66), 23, 52);
       stars.setPosition(x, -Math.max(y, 158));
       starBox(col);
       const gy = y + (low ? 104 : 108);
@@ -143,7 +152,7 @@ export class Brief {
       starBox(wide - x);
       const mh = (a * 588) / 1068;
       mapAt(0, (329 - mh) / 2, a, mh);
-      ships(wide / 2, 341, 104, 97, 10, 72, 34, 72);
+      ships(wide / 2, 341, 104, 97, 10, 52 / 56, 34, 72);
       const gx = (wide - 220 - 12 - back.w) / 2;
       go.at(gx, 482);
       back.at(gx + 232, 482 + 10.5);

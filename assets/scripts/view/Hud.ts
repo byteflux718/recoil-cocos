@@ -77,8 +77,8 @@ export class Hud {
       this.time = label(14);
       put(this.time.node, cx, play.top + 138);
       if (level.upgrades) {
-        this.lv = label(14);
-        put(this.lv.node, cx, play.top + 163);
+        this.lv = text('', 14, root, { line: 2.2, left: true, ax: 0 });
+        put(this.lv.node, cx - 23, play.top + 162);
         this.xp = new Bar(root, 46, 9, C.shard);
         put(this.xp.node, cx, play.top + 178);
       }
@@ -95,8 +95,8 @@ export class Hud {
       this.time = label(14 * u);
       put(this.time.node, x0 + 76 * u, y0 + 24 * u);
       if (level.upgrades) {
-        this.lv = label(14 * u);
-        put(this.lv.node, x0 + 124 * u, y0 + 11.5 * u);
+        this.lv = text('', 14 * u, root, { line: 2.2, left: true, ax: 0 });
+        put(this.lv.node, x0 + 101 * u, y0 + 11.5 * u);
         this.xp = new Bar(root, 46 * u, 9 * u, C.shard);
         put(this.xp.node, x0 + 124 * u, y0 + 26.5 * u);
       }
@@ -218,6 +218,11 @@ export class Hud {
       if (this.bannerT <= 0) this.banner.active = false;
     }
   }
+  /** 不在玩的時候只留下成績，其他收起來 */
+  rest(playing: boolean): void {
+    this.banner.active = playing && this.bannerT > 0;
+    if (!playing) this.stick.active = this.heavy.node.active = false;
+  }
   private drawHeavy(world: World, show: boolean, screen: (x: number, y: number) => { x: number; y: number }): void {
     const h = this.at.heavy;
     this.heavy.node.active = show && h !== null;
@@ -272,7 +277,7 @@ export class Tools {
     let space = 6;
     if (s.w <= 350) [size, x, space] = [44, room.tools.x - 8, 4];
     if (at?.mode === 'strip') [size, x, y] = [at.bar - 2, s.w - room.play.right - 6, room.play.top + 1];
-    if (at?.mode === 'side') [size, x, y] = [44, room.tools.x - 4, room.sideY];
+    if (at?.mode === 'side') [size, x, y] = [44, s.w - room.play.right - 4, room.play.top + 8];
     const button = (name: string, icon: ArtName, f: () => void) => {
       const strip = at?.mode === 'strip';
       const b = new Button(name, this.root, strip ? 'tool-s' : 'tool', size, size, f);

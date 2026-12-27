@@ -99,10 +99,10 @@ export class Controls {
   }
   private point(e: EventMouse): void {
     // 假的觸控可能已經改了開火狀態，以滑鼠按鍵為準
-    if (this.stick || [...this.heavy].some((k) => k[0] === 'p')) {
+    if (this.stick || Array.from(this.heavy).some((k) => k[0] === 'p')) {
       this.stick = null;
       this.fire = e.getButton() === EventMouse.BUTTON_LEFT;
-      for (const k of [...this.heavy]) if (k[0] === 'p') this.heavy.delete(k);
+      for (const k of Array.from(this.heavy)) if (k[0] === 'p') this.heavy.delete(k);
       if (!this.heavy.size) this.heavyTap = false;
     }
     this.mouse = { ...Controls.at(e), seen: true };

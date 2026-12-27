@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { extname, join, normalize } from 'node:path';
 import { chromium, devices, webkit } from 'playwright';
 
-export { ROUTE, steer } from './route.mjs';
+export { fight, ROUTE, steer } from './route.mjs';
 
 const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.wasm': 'application/wasm', '.ico': 'image/x-icon' };
 export async function serve(dir) {
@@ -38,15 +38,16 @@ export const VIEWS = {
 export const launch = (engine) => (engine === 'webkit' ? webkit.launch() : chromium.launch({ args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }));
 
 /** 開一頁，順便收集主控台錯誤和對外的請求 */
-export async function open(browser, url, view, before) {
-  const ctx = await browser.newContext({ locale: 'zh-TW', ...VIEWS[view] });
+export async function open(browser, url, view, before, extra = '') {
+  // 沒有顯示卡的電腦用 DPR=1 才跑得動
+  const ctx = await browser.newContext({ locale: 'zh-TW', ...VIEWS[view], ...(process.env.DPR ? { deviceScaleFactor: Number(process.env.DPR) } : {}) });
   const page = await ctx.newPage();
   const problems = [];
   page.on('pageerror', (e) => problems.push(`pageerror ${e.message}`));
   page.on('console', (m) => ['error', 'warning'].includes(m.type()) && !/GPU stall|swiftshader/i.test(m.text()) && problems.push(`${m.type()} ${m.text().slice(0, 300)}`));
   page.on('request', (r) => !r.url().startsWith(new URL(url).origin) && !/^(data|blob):/.test(r.url()) && problems.push(`對外請求 ${r.url()}`));
   await before?.(page);
-  await page.goto(`${url}#debug`);
+  await page.goto(`${url}#debug${extra}`);
   return { ctx, page, problems };
 }
 

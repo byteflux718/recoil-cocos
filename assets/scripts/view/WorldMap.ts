@@ -105,7 +105,8 @@ export class WorldMap {
       // 名稱和三顆星
       const name = new Words(l.name, 18, b.node, { tint: open ? C.ink : '#a89ddb' });
       const r = size / 2;
-      const nx = say === 'right' ? r + 10 : say === 'left' ? -r - 10 - name.w : -name.w / 2;
+      // 右邊的名稱對齊三顆星的中間
+      const nx = say === 'right' ? r + 10 + Math.max(0, (60 - name.w) / 2) : say === 'left' ? -r - 10 - name.w : -name.w / 2;
       const ny = say === 'below' ? r + 2 : -24;
       name.at(nx, ny);
       if (open) for (let k = 0; k < 3; k++) {

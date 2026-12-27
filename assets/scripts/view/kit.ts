@@ -216,7 +216,7 @@ export function say(l: Label, value: string): void {
 /** 瀏覽器一行字的高度（Noto Sans CJK）；排版照這個算，位置才會和 main 一樣 */
 export const lineOf = (size: number): number => Math.round(size * 1.16) + Math.round(size * 0.288);
 /** 估計一段字多寬：中文一個字寬，數字和符號比較窄 */
-const wide = (s: string, size: number): number => [...s].reduce((n, c) => n + (c.charCodeAt(0) > 0x2e7f || c === '★' ? 1 : c === ' ' ? 0.23 : c === '：' ? 1 : 0.59), 0) * size;
+const wide = (s: string, size: number): number => Array.from(s).reduce((n, c) => n + (c.charCodeAt(0) > 0x2e7f || c === '★' ? 1 : c === ' ' ? 0.23 : c === '：' ? 1 : 0.59), 0) * size;
 /** 中文先在標點後面換行，不把詞切開；每行盡量一樣長。和 main 的 phrase() 加 text-wrap: balance 效果相同 */
 export function wrap(value: string, size: number, max: number): string[] {
   const bits = value.match(/[^，。、：；！？）]+[，。、：；！？）]*|[，。、：；！？）]+/g) ?? [value];
@@ -229,7 +229,7 @@ export function wrap(value: string, size: number, max: number): string[] {
       else {
         // 一句比一行還長：在空白處斷（數字和後面的量詞不分開），沒有空白才斷字
         const glue = b.replace(/(\d) /g, '$1\u00a0');
-        const words = glue.includes(' ') ? glue.split(' ') : [...b];
+        const words = glue.includes(' ') ? glue.split(' ') : Array.from(b);
         const space = glue.includes(' ') ? ' ' : '';
         let line = '';
         for (const c of words) {
@@ -355,7 +355,7 @@ export class Button implements Item {
 }
 /** 字距拉開的字：Cocos 的系統字型不能設字距，所以一個字一個節點 */
 export const spaced = (value: string, size: number, space: number, parent: Node, o: Style = {}): Item =>
-  row([...value].map((c) => new Words(c, size, parent, o)), size * space);
+  row(Array.from(value).map((c) => new Words(c, size, parent, o)), size * space);
 export function primary(name: string, parent: Node, tap: () => void, h = 70, w = 220): Button {
   const b = new Button(name, parent, 'btn-gold', w, h, tap);
   return b.put(spaced(name, 23, 0.06, b.face, { tint: C.out, line: 0 }), 2);

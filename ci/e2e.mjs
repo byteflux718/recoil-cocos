@@ -84,8 +84,9 @@ try {
   const capsule = await page.evaluate(() => __trial.room.capsule);
   /** 文字和按鈕：不能超出畫面、被膠囊蓋住，文字不能互相重疊，按鈕裡的字不能超出按鈕 */
   const layout = async (where, wait = 700) => {
-    // 等進場動畫停下來
+    // 等進場動畫停下來。慢的電腦上遊戲時間走得比較慢，所以兩種時間都要等
     await page.waitForTimeout(wait);
+    await page.waitForFunction((t) => __trial.phaseT > t, wait / 1000);
     let all = await boxes();
     // 整頁的介面蓋在遊戲資訊上面時，只看上面那一層
     // 提示本來就會暫時蓋在按鈕上
@@ -326,7 +327,9 @@ try {
     await shot('win2');
     if (touch) {
       const buzz = await page.evaluate(() => __buzz);
-      check('重擊、受傷、亮星星時有震動', buzz.length > 0 && buzz.some((b) => b?.[0] === 15) && (heavies === 0 || buzz.some((b) => b?.[0] === 22)), { 重擊: heavies, 震動: [...new Set(buzz.map(String))] });
+      // iPhone 的瀏覽器沒有震動，Playwright 的 WebKit 也說自己不能觸控，這時應該安靜略過
+    const can = await page.evaluate(() => navigator.maxTouchPoints > 0);
+    check(can ? '重擊、亮星星時有震動' : '不能震動的環境安靜略過', can ? buzz.some((b) => b?.[0] === 15) && (heavies === 0 || buzz.some((b) => b?.[0] === 22)) : buzz.length === 0, { 重擊: heavies, 震動: [...new Set(buzz.map(String))] });
     }
     console.log(`[${name}] 選卡 ${picked} 次`);
     await press('回地圖');

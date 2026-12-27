@@ -53,7 +53,7 @@ const meta = {
   '.scene': (u) => ({ ver: '1.1.50', importer: 'scene', imported: true, uuid: u, files: ['.json'], subMetas: {}, userData: {} }),
   '.ts': (u) => ({ ver: '4.0.24', importer: 'typescript', imported: true, uuid: u, files: [], subMetas: {}, userData: {} }),
   // 子項目（貼圖、SpriteFrame）留給匯入時自己補
-  '.png': (u) => ({ ver: '1.0.27', importer: 'image', imported: true, uuid: u, files: ['.json', '.png'], subMetas: {}, userData: { type: 'sprite-frame', hasAlpha: true, fixAlphaTransparencyArtifacts: true } }),
+  '.png': (u) => ({ ver: '1.0.27', importer: 'image', imported: true, uuid: u, files: ['.json', '.png'], subMetas: {}, userData: { type: 'sprite-frame', hasAlpha: true, fixAlphaTransparencyArtifacts: false } }),
   dir: (u, path) => ({ ver: '1.2.0', importer: 'directory', imported: true, uuid: u, files: [], subMetas: {}, userData: path === 'resources' ? { isBundle: true, bundleName: 'resources', priority: 8 } : {} }),
 };
 let count = 0;

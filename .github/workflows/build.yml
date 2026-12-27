@@ -3,6 +3,12 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      os:
+        description: 打包用的雲端電腦
+        type: choice
+        options: [windows-2025, macos-15]
+        default: windows-2025
 permissions:
   contents: read
 concurrency:
@@ -10,24 +16,18 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  probe:
+  # 每個平台一台雲端電腦，同時打包；編輯器放在快取裡
+  build:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, macos-15]
-        project: [blank, game]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+        platform: [web-mobile, wechatgame, bytedance-mini-game]
+    runs-on: ${{ inputs.os || 'windows-2025' }}
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: 換成空白專案
-        if: matrix.project == 'blank'
-        shell: bash
-        run: |
-          rm -rf assets/resources assets/resources.meta assets/scripts/sim* assets/scripts/view* assets/scripts/Controls*
-          cp ci/blank.txt assets/scripts/Main.ts
       - name: 編輯器快取
         id: cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -37,22 +37,94 @@ jobs:
       - name: 安裝編輯器
         timeout-minutes: 30
         run: node ci/install.mjs "${{ runner.temp }}/cocos"
-      - name: 打包網頁版
-        timeout-minutes: 20
-        run: node ci/build.mjs "${{ runner.temp }}/cocos" web-mobile 15
+      - name: 匯入結果的快取
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            library/
+            temp/
+          key: import-${{ runner.os }}-${{ matrix.platform }}-${{ hashFiles('assets/**', 'settings/**') }}
+          restore-keys: import-${{ runner.os }}-${{ matrix.platform }}-
+      - name: 打包
+        timeout-minutes: 15
+        run: node ci/build.mjs "${{ runner.temp }}/cocos" ${{ matrix.platform }} 12
       - name: 存編輯器快取
-        if: matrix.project == 'blank' && steps.cache.outputs.cache-hit != 'true'
+        if: matrix.platform == 'web-mobile' && steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/cocos
           key: cocos-3.8.8-${{ runner.os }}-${{ hashFiles('ci/editor.json') }}
-      - name: 留下紀錄和產物
+      - name: 留下產物
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.platform }}
+          path: build/${{ matrix.platform }}/
+          if-no-files-found: error
+          retention-days: 30
+      - name: 留下紀錄
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: probe-${{ matrix.os }}-${{ matrix.project }}
-          retention-days: 7
+          name: log-${{ matrix.platform }}
           path: |
             out/
-            temp/builder/log/
-            build/web-mobile/
+          retention-days: 7
+
+  test:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: web-mobile
+          path: web
+      - name: 安裝瀏覽器和中文字型
+        run: |
+          (cd ci && npm ci && npm run typecheck && npx playwright install --with-deps ${{ matrix.engine }})
+          sudo apt-get install -y -q fonts-noto-cjk
+      - name: 從頭打到過關
+        run: |
+          code=0
+          for v in 367x646 390x844 844x390 desktop; do node ci/e2e.mjs web ${{ matrix.engine }} $v shots & done
+          for j in $(jobs -p); do wait $j || code=1; done
+          exit $code
+      - name: 留下截圖
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: shots-${{ matrix.engine }}
+          path: shots/
+          retention-days: 14
+
+  pages:
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: web-mobile
+          path: web
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: web
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

@@ -4,11 +4,11 @@
   "win32": {
     "url": "https://download.cocos.com/CocosCreator/v3.8.8/CocosCreator-v3.8.8-win-121518.zip",
     "size": 1027270586,
-    "sha256": ""
+    "sha256": "e365030aa4f24b515f499cf093cd86fdf38a0f763b5fbcacb20e96253e0fcc0b"
   },
   "darwin": {
     "url": "https://download.cocos.com/CocosCreator/v3.8.8/CocosCreator-v3.8.8-mac-121518.zip",
     "size": 1181883559,
-    "sha256": ""
+    "sha256": "cc65c3665539e996c076fa8202dee8531b8770e7e956f0c68f610537735d640c"
   }
 }

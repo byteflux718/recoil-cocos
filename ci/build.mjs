@@ -31,13 +31,13 @@ console.log(exe, args.join(' '));
 const log = createWriteStream(join(out, `${platform}.log`));
 const t0 = Date.now();
 const since = () => ((Date.now() - t0) / 1000).toFixed(1);
-const p = spawn(exe, args, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ELECTRON_ENABLE_LOGGING: '1' } });
+const p = spawn(exe, args, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
 for (const s of [p.stdout, p.stderr]) {
   let rest = '';
   s.on('data', (d) => {
     const lines = (rest + d).split(/\r?\n/);
     rest = lines.pop();
-    for (const l of lines) if (l.trim()) {
+    for (const l of lines) if (l.trim() && !l.includes('accelerator_util')) {
       const text = `[${since().padStart(6)}] ${l.slice(0, 600)}`;
       log.write(`${text}\n`);
       console.log(text);
@@ -67,6 +67,10 @@ const code = await new Promise((done) => {
 });
 clearTimeout(early);
 clearTimeout(timer);
+// 編輯器結束後，它開的子程序可能還在，並佔著輸出管道讓這支腳本停不下來
+if (process.platform === 'win32') spawnSync('taskkill', ['/IM', 'CocosCreator.exe', '/T', '/F'], { stdio: 'ignore' });
+p.stdout.destroy();
+p.stderr.destroy();
 log.end();
 
 const made = join(root, 'build', platform);
@@ -92,3 +96,4 @@ if (code !== 36 || missing.length) {
   console.log(`::error::打包失敗：離開碼 ${code}，缺少 ${missing.join('、') || '無'}`);
   process.exit(1);
 }
+process.exit(0);

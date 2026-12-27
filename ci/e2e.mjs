@@ -117,6 +117,14 @@ try {
   check('遊戲中按重來也從頭開始', (await phase()) === 'playing' && after[0] < before && after[1] === 0, { before, after });
   check('沒有主控台錯誤、警告或對外請求', problems.length === 0, problems.slice(0, 6));
   check('沒有找不到的檔案', site.missing.length === 0, site.missing);
+  // 手機可能中斷 WebGL，Cocos 自己不會恢復，要靠網頁重新載入
+  await page.evaluate(() => {
+    globalThis.__old = true;
+    const c = document.getElementById('GameCanvas');
+    (c.getContext('webgl2') ?? c.getContext('webgl')).getExtension('WEBGL_lose_context').loseContext();
+  });
+  await page.waitForFunction(() => !globalThis.__old && globalThis.__trial?.phase === 'title', null, { timeout: 30000 });
+  check('WebGL 中斷後會自動重新載入', true);
 } catch (e) {
   check('跑完整套檢查', false, String(e).slice(0, 400));
 } finally {

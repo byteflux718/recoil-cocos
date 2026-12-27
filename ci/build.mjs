@@ -3,6 +3,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { fixPage } from './page.mjs';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -79,9 +80,8 @@ p.stderr.destroy();
 log.end();
 
 const made = join(root, 'build', platform);
-// 官方網頁範本裡有瀏覽器不認得的 minimal-ui，會在主控台報錯；標題也換成遊戲名稱
 const page = join(made, 'index.html');
-if (existsSync(page)) writeFileSync(page, readFileSync(page, 'utf8').replace(/,minimal-ui=true/, '').replace(/<title>.*?<\/title>/, '<title>後座力：反方向</title>'));
+if (existsSync(page)) writeFileSync(page, fixPage(readFileSync(page, 'utf8')));
 let bytes = 0;
 let files = 0;
 (function walk(d) {

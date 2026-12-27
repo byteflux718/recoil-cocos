@@ -12,6 +12,18 @@ export function steer(s, k, route = ROUTE) {
   const ay = (dy / d) * v - s.vy;
   return { fire: Math.hypot(ax, ay) > 45, aim: Math.atan2(-ay, -ax), near: d };
 }
+/** 第 1 關的兩道牆：[x, 缺口的 y, 船在缺口的高度了嗎] */
+const WALLS = [[358, 450, (y) => y > 360], [707, 120, (y) => y < 210]];
+/** 和 steer 一樣，但會繞牆：電腦慢的時候船可能漂回牆的另一邊，直直飛過去會一直頂著牆 */
+export function around(s, k) {
+  const [tx] = ROUTE[k];
+  // 先處理離船比較近的那道牆
+  const walls = tx < s.x ? [...WALLS].reverse() : WALLS;
+  const wall = walls.find(([x]) => (s.x - x) * (tx - x) < 0);
+  if (!wall || wall[2](s.y)) return steer(s, k);
+  const side = s.x < wall[0] ? -1 : 1;
+  return steer(s, 0, [[wall[0] + side * 75, wall[1]]]);
+}
 /** 第 2 關：打最近的敵人，被貼近時重擊。s.foes 是 [x, y, vx, vy]；有給 s.gems（[x, y]）時，敵人還遠就先去撿碎片 */
 export function fight(s) {
   let best = null;

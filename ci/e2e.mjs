@@ -3,7 +3,7 @@
 //   flow  從首頁一路玩：第 1 關 → 過關 → 下一關 → 第 2 關 → 過關 → 地圖
 // 用法：node e2e.mjs <網頁版資料夾或網址> <chromium|webkit> <367x646|390x844|844x390|desktop|iphone|android> <menu|flow> [輸出資料夾]
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { fight, finger, launch, open, point, ROUTE, serve, steer, VIEWS } from './kit.mjs';
+import { around, fight, finger, launch, open, point, ROUTE, serve, VIEWS } from './kit.mjs';
 
 const [, , target, engine, view, part, out = 'out'] = process.argv;
 mkdirSync(out, { recursive: true });
@@ -235,7 +235,7 @@ try {
         continue;
       }
       // 碎片的順序就是路線的順序：往還沒撿的第一個去，撿完去出口
-      const o = s.id === 'w1-1' ? steer(s, s.left ?? ROUTE.length - 1) : fight(s);
+      const o = s.id === 'w1-1' ? around(s, s.left ?? ROUTE.length - 1) : fight(s);
       const a = s.flip ? Math.PI / 2 - o.aim : o.aim;
       const [dx, dy] = [Math.cos(a), Math.sin(a)];
       if (f) {

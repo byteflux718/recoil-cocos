@@ -42,10 +42,10 @@
             "_value": false
           },
           "mask": {
-            "_value": false
+            "_value": true
           },
           "graphics": {
-            "_value": false
+            "_value": true
           },
           "ui-skew": {
             "_value": false
@@ -110,7 +110,7 @@
             "_value": false
           },
           "particle-2d": {
-            "_value": false
+            "_value": true
           },
           "audio": {
             "_value": false
@@ -122,7 +122,7 @@
             "_value": false
           },
           "tween": {
-            "_value": false
+            "_value": true
           },
           "websocket": {
             "_value": false
@@ -182,7 +182,11 @@
           "2d",
           "ui",
           "affine-transform",
-          "legacy-pipeline"
+          "legacy-pipeline",
+          "mask",
+          "graphics",
+          "tween",
+          "particle-2d"
         ],
         "noDeprecatedFeatures": {
           "value": false,

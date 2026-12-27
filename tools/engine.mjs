@@ -4,7 +4,7 @@ import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const on = ['base', 'gfx-webgl', '2d', 'ui', 'affine-transform', 'legacy-pipeline'];
+const on = ['base', 'gfx-webgl', '2d', 'ui', 'affine-transform', 'legacy-pipeline', 'mask', 'graphics', 'tween', 'particle-2d'];
 const all = [
   'base', 'gfx-webgl', 'gfx-webgl2', 'gfx-webgpu', 'animation', 'skeletal-animation', '3d', 'meshopt', '2d', 'sorting-2d', 'xr', 'rich-text', 'mask', 'graphics',
   'ui-skew', 'affine-transform', 'ui', 'particle', 'physics', 'physics-ammo', 'physics-cannon', 'physics-physx', 'physics-builtin', 'physics-2d', 'physics-2d-box2d',

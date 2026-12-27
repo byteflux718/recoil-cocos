@@ -26,6 +26,6 @@ const guard = () => {
 export const fixPage = (html) => html
   // 官方範本裡有瀏覽器不認得的 minimal-ui，會在主控台報錯
   .replace(',minimal-ui=true', '')
-  .replace(/<title>.*?<\/title>/, '<title>後座力：反方向</title>')
+  .replace(/<title>.*?<\/title>/, '<title>後座力</title>')
   .replace(/<script id="guard">.*?<\/script>\n/s, '')
   .replace('</head>', () => `<script id="guard">(${guard})()</script>\n</head>`);

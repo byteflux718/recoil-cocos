@@ -18,4 +18,17 @@ export const WORLD1: readonly Level[] = [
     blocks: [box('wall', 330, 0, 36, 300), box('wall', 670, 260, 36, 300)],
     gems: [[250, 80], [90, 470], [250, 470], [518, 470], [518, 90], [690, 120], [950, 90], [800, 470]],
   },
+  {
+    ...size, id: 'w1-2', no: 2, name: '越打越遠', hint: '打它的時候，你正在離開它。', kind: 'action', scene: 'ringed',
+    start: [520, 280], goal: { kind: 'clear' },
+    stars: [{ kind: 'clear' }, { kind: 'noHurt' }, { kind: 'time', max: 28 }],
+    upgrades: true, heavy: true, ammo: null, ease: 0, threat: 4, blocks: [],
+    script: [
+      { wait: 1, foes: [['seeker', 900, 200], ['seeker', 940, 280], ['seeker', 900, 360]] },
+      { wait: 7, foes: [['seeker', 140, 200], ['seeker', 100, 280], ['seeker', 140, 360]] },
+      { wait: 8, foes: [['seeker', 420, 70], ['seeker', 520, 60], ['seeker', 620, 70]] },
+      { wait: 8, foes: [['seeker', 420, 490], ['seeker', 520, 500], ['seeker', 620, 490]] },
+      { wait: 8, foes: [['seeker', 940, 120], ['seeker', 940, 440], ['seeker', 100, 120], ['seeker', 100, 440]] },
+    ],
+  },
 ];

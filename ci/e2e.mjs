@@ -1,7 +1,7 @@
 // 打開打包好的網頁版，用真的觸控或滑鼠從開始畫面打到過關。
 // 用法：node e2e.mjs <網頁版資料夾或網址> <chromium|webkit> <367x646|390x844|844x390|desktop> [輸出資料夾]
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { finger, launch, open, ROUTE, serve, steer, VIEWS } from './kit.mjs';
+import { finger, launch, open, point, ROUTE, serve, steer, VIEWS } from './kit.mjs';
 
 const [, , target, engine, view, out = 'out'] = process.argv;
 mkdirSync(out, { recursive: true });
@@ -84,7 +84,7 @@ try {
       } else {
         // 一起送出：雲端電腦沒有顯示卡，一格要很久，逐一等會來不及反應
         await Promise.all([
-          page.mouse.move(s.at.x + dx * 120, s.at.y + dy * 120),
+          page.mouse.move(...point(s.at, dx, dy, width, height)),
           o.fire !== held && (o.fire ? page.mouse.down() : page.mouse.up()),
         ]);
       }

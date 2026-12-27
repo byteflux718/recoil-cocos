@@ -24,7 +24,11 @@ jobs:
         timeout-minutes: 5
         run: |
           mkdir -p shots
-          xcrun simctl openurl "$PHONE" https://byteflux718.github.io/recoil-cocos/
+          # 剛開機時 Safari 很慢，第一次常常逾時，所以多試幾次
+          for i in 1 2 3 4 5; do
+            xcrun simctl openurl "$PHONE" https://byteflux718.github.io/recoil-cocos/ && break
+            sleep 10
+          done
           for t in 15 20 25; do sleep $t; xcrun simctl io "$PHONE" screenshot "shots/iphone-$t.png"; done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

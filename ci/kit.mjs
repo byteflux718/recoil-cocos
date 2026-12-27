@@ -79,3 +79,10 @@ export function steer(s, k) {
   const ay = (dy / d) * v - s.vy;
   return { fire: Math.hypot(ax, ay) > 45, aim: Math.atan2(-ay, -ax), near: d };
 }
+/** 滑鼠要放的位置：從船往 (dx, dy) 方向 120 像素；會超出畫面就靠近一點，不然瀏覽器收不到 */
+export function point(at, dx, dy, width, height) {
+  let r = 120;
+  const out = (v, max) => v < 3 || v > max - 3;
+  while (r > 12 && (out(at.x + dx * r, width) || out(at.y + dy * r, height))) r -= 4;
+  return [Math.round(at.x + dx * r), Math.round(at.y + dy * r)];
+}

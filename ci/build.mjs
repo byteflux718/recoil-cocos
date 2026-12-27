@@ -31,6 +31,11 @@ console.log(exe, args.join(' '));
 const log = createWriteStream(join(out, `${platform}.log`));
 const t0 = Date.now();
 const since = () => ((Date.now() - t0) / 1000).toFixed(1);
+// 限制核心數，編輯器會沿用這支腳本的設定
+const cpus = Number(process.env.CPUS ?? 0);
+if (cpus && process.platform === 'win32') {
+  spawnSync('powershell', ['-NoProfile', '-Command', `$p=Get-Process -Id ${process.pid}; $p.ProcessorAffinity=${2 ** cpus - 1}; "核心遮罩 $($p.ProcessorAffinity)"`], { stdio: 'inherit' });
+}
 const p = spawn(exe, args, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
 for (const s of [p.stdout, p.stderr]) {
   let rest = '';

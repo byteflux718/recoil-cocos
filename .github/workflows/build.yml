@@ -9,10 +9,14 @@ on:
         type: choice
         options: [windows-2025, macos-15]
         default: windows-2025
+      cpus:
+        description: 只用幾個核心（windows；0 是全部。私人儲存庫的電腦只有 2 核，用來估時間）
+        default: '0'
 permissions:
   contents: read
 concurrency:
-  group: build-${{ github.ref }}
+  # 推送新版會取消舊的；手動測量各自一組
+  group: build-${{ github.ref }}-${{ inputs.os }}-${{ inputs.cpus }}
   cancel-in-progress: true
 
 jobs:
@@ -34,6 +38,7 @@ jobs:
         with:
           path: ${{ runner.temp }}/cocos
           key: cocos-3.8.8-${{ runner.os }}-${{ hashFiles('ci/editor.json') }}
+          restore-keys: cocos-3.8.8-${{ runner.os }}-
       - name: 安裝編輯器
         timeout-minutes: 30
         run: node ci/install.mjs "${{ runner.temp }}/cocos"
@@ -48,6 +53,8 @@ jobs:
       - name: 打包
         timeout-minutes: 15
         run: node ci/build.mjs "${{ runner.temp }}/cocos" ${{ matrix.platform }} 12
+        env:
+          CPUS: ${{ inputs.cpus || '0' }}
       - name: 存編輯器快取
         if: matrix.platform == 'web-mobile' && steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -109,6 +116,7 @@ jobs:
 
   pages:
     needs: test
+    if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

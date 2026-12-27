@@ -6,7 +6,7 @@ on:
         description: 雲端 Mac 的機型
         type: choice
         options: [macos-15, macos-15-intel, macos-26]
-        default: macos-15
+        default: macos-26
 permissions:
   contents: read
 concurrency:

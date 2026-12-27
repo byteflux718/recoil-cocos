@@ -1,5 +1,8 @@
 // 打包後修正 Cocos 產生的網頁
 const guard = () => {
+  // 沒有勾選 WebGL 2，Cocos 打包網頁版時還是會帶進來並優先使用。
+  // 在 iPhone 模擬器裡，它第一次畫圖就讓瀏覽器的繪圖程序當掉；WebGL 1 正常，所以讓引擎以為沒有 WebGL 2
+  globalThis.WebGL2RenderingContext = undefined;
   // 手機切到背景或記憶體不足時，瀏覽器可能中斷 WebGL。Cocos 不會恢復，畫面會一直空白，所以重新載入。
   // 事件不會往上傳，要用捕捉的方式聽；引擎第一次畫圖時就可能發生，所以要比引擎早執行
   document.addEventListener('webglcontextlost', () => {

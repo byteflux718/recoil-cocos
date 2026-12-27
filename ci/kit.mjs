@@ -72,8 +72,8 @@ export async function finger(page, engine) {
 /** 第 1 關的路線：八個碎片，最後是出口 */
 export const ROUTE = [[250, 80], [90, 470], [250, 470], [518, 470], [518, 90], [690, 120], [950, 90], [800, 470], [930, 440]];
 /** 看船在哪、速度多少，決定往哪開槍。k 是走到第幾個點 */
-export function steer(s, k) {
-  const [tx, ty] = ROUTE[k];
+export function steer(s, k, route = ROUTE) {
+  const [tx, ty] = route[k];
   const dx = tx - s.x;
   const dy = ty - s.y;
   const d = Math.hypot(dx, dy) || 1;

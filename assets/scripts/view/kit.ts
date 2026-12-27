@@ -110,6 +110,8 @@ export class Pen {
   private w = 1;
   /** 這支筆所在的節點放大幾倍 */
   zoom = 1;
+  /** 整張一起變淡。Cocos 的線條和填色不理會節點的透明度（UIOpacity），要自己乘 */
+  fade = 1;
   constructor(parent: Node, name = 'pen') {
     this.node = group(name, parent);
     this.g = this.node.addComponent(Graphics);
@@ -146,6 +148,10 @@ export class Pen {
     for (let i = 1; i < n; i++) this.lineTo(x + r * Math.cos((i * 2 * Math.PI) / n), y + r * Math.sin((i * 2 * Math.PI) / n));
     return this.close();
   }
+  /** 環的一段，從 r0 到 r1。半透明時各層不能疊在一起，所以用環拼，不用大圓蓋小圓 */
+  band(r0: number, r1: number, a0 = 0, a1 = Math.PI * 2): this {
+    return this.arc(0, 0, r1, a0, a1).arc(0, 0, r0, a1, a0, true).close();
+  }
   /** 虛線圓：on、off 是每段的長度，at 是起點移了多少 */
   dashes(x: number, y: number, r: number, on: number, off: number, at: number): this {
     const n = Math.max(1, Math.round((2 * Math.PI * r) / (on + off)));
@@ -166,7 +172,7 @@ export class Pen {
   }
   private ink(c: string, a: number): Color {
     mix.set(color(c));
-    mix.a = Math.round(a * 255);
+    mix.a = Math.round(a * this.fade * 255);
     return mix;
   }
   stroke(c = this.c, w = this.w, a = this.a): this {

@@ -234,8 +234,11 @@ export class Hud {
       const at = screen(q.x, q.y);
       return Math.hypot(at.x - h.x, at.y - h.y) < h.size / 2 + 18;
     };
-    alpha(this.heavy.node, !h.over ? 0.92 : under(p) || world.enemies.some(under) ? 0.3 : 0.62);
-    const key = `${k.toFixed(2)}/${p.charging}`;
+    const see = !h.over ? 0.92 : under(p) || world.enemies.some(under) ? 0.3 : 0.62;
+    // 這裡只管字。main 是整顆鈕一起變淡，字底下的顏色不會透上來，所以字要濃一點才像
+    alpha(this.heavy.node, 1 - (1 - see) ** 2);
+    this.heavy.fade = see;
+    const key = `${k.toFixed(2)}/${p.charging}/${see}`;
     if (key === this.heavyKey) return;
     // 冷卻好的那一刻跳一下
     if (k >= 1 && this.heavyKey && !this.heavyKey.startsWith('1.00')) {
@@ -247,10 +250,13 @@ export class Hud {
     const r = h.size / 2;
     const small = p.charging ? 0.88 : 1;
     this.heavy.clear();
-    this.heavy.circle(0, 0, r + 3).fill(C.out);
-    this.heavy.circle(0, 0, r).fill(k >= 1 ? C.ship : '#4b4180');
-    if (k > 0 && k < 1) this.heavy.moveTo(0, 0).arc(0, 0, r, -Math.PI / 2, -Math.PI / 2 + k * 2 * Math.PI, true).close().fill(C.ship);
-    this.heavy.circle(0, 0, (r - 5) * small).fill(C.out);
+    const top = -Math.PI / 2;
+    const now = top + k * 2 * Math.PI;
+    const inner = (r - 5) * small;
+    this.heavy.band(r, r + 3).fill(C.out);
+    if (k < 1) this.heavy.band(inner, r, now, top + 2 * Math.PI).fill('#4b4180');
+    if (k > 0) this.heavy.band(inner, r, top, now).fill(C.ship);
+    this.heavy.band((r - 8) * small, inner).fill(C.out);
     this.heavy.circle(0, 0, (r - 8) * small).fill(p.charging ? C.ink : k >= 1 ? C.pop : '#8172d8');
     this.heavyText.color = color(C.out);
   }

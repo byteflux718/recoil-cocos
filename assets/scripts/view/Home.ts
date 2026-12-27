@@ -1,5 +1,5 @@
 import { Node } from 'cc';
-import { alpha, Button, C, column, enter, group, picture, primary, row, second, Still, tween, Words } from './kit';
+import { Button, C, column, enter, group, picture, primary, row, second, Still, tween, Words } from './kit';
 import type { Box } from './layout';
 import { clampMin, type Stage } from './stage';
 
@@ -111,7 +111,4 @@ export class Home {
     this.shown = this.push;
   }
   private shown = 0;
-  fade(a: number): void {
-    alpha(this.root, a);
-  }
 }

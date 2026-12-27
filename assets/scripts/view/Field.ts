@@ -650,7 +650,9 @@ export class Field {
     const on = speed >= 90 && Math.cos(p.aim) * p.vx <= 0;
     this.guide.active = on;
     if (!on) return;
-    alpha(this.guide, clamp((speed - 90) / 140, 0, 1));
+    const show = clamp((speed - 90) / 140, 0, 1);
+    alpha(this.guide, show);
+    this.arrow.fade = show;
     const a = Math.atan2(p.vy, p.vx);
     const at = (r: number, turn = a) => [p.x + Math.cos(turn) * r, p.y + Math.sin(turn) * r] as const;
     const [x1, y1] = at(94);
@@ -670,9 +672,5 @@ export class Field {
     }
     cross.stroke(C.out, 7, 1).stroke(C.ink, 3.4, 1);
     cross.circle(0, 0, 2.4).stroke(C.out, 4, 1);
-  }
-  /** 退場時淡掉 */
-  fade(a: number): void {
-    alpha(this.root, a);
   }
 }

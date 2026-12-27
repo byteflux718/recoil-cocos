@@ -4,6 +4,8 @@ import { createServer } from 'node:http';
 import { extname, join, normalize } from 'node:path';
 import { chromium, devices, webkit } from 'playwright';
 
+export { ROUTE, steer } from './route.mjs';
+
 const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.wasm': 'application/wasm', '.ico': 'image/x-icon' };
 export async function serve(dir) {
   const missing = [];
@@ -69,19 +71,6 @@ export async function finger(page, engine) {
   return { down: send('touchstart'), move: send('touchmove'), up: send('touchend') };
 }
 
-/** 第 1 關的路線：八個碎片，最後是出口 */
-export const ROUTE = [[250, 80], [90, 470], [250, 470], [518, 470], [518, 90], [690, 120], [950, 90], [800, 470], [930, 440]];
-/** 看船在哪、速度多少，決定往哪開槍。k 是走到第幾個點 */
-export function steer(s, k, route = ROUTE) {
-  const [tx, ty] = route[k];
-  const dx = tx - s.x;
-  const dy = ty - s.y;
-  const d = Math.hypot(dx, dy) || 1;
-  const v = Math.min(300, d * 1.9);
-  const ax = (dx / d) * v - s.vx;
-  const ay = (dy / d) * v - s.vy;
-  return { fire: Math.hypot(ax, ay) > 45, aim: Math.atan2(-ay, -ax), near: d };
-}
 /** 滑鼠要放的位置：從船往 (dx, dy) 方向 120 像素；會超出畫面就靠近一點，不然瀏覽器收不到 */
 export function point(at, dx, dy, width, height) {
   let r = 120;

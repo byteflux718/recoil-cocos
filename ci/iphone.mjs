@@ -3,7 +3,7 @@
 import { spawn } from 'node:child_process';
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { ROUTE, steer } from './kit.mjs';
+import { ROUTE, steer } from './route.mjs';
 
 const [, , phone, site] = process.argv;
 mkdirSync('shots', { recursive: true });

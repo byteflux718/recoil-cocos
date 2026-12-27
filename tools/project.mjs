@@ -41,7 +41,7 @@ write(join(assets, 'main.scene'), [
   part('cc.UITransform', 2, { _contentSize: { __type__: 'cc.Size', width: W, height: H }, _anchorPoint: { __type__: 'cc.Vec2', x: 0.5, y: 0.5 } }),
   part('cc.Canvas', 2, { _cameraComponent: id(4), _alignCanvasWithScreen: true }),
   part(compress(uuidOf('scripts/Main.ts')), 2, {}),
-  { __type__: 'cc.SceneGlobals', ambient: id(9), shadows: id(11), _skybox: id(10), fog: null, octree: null },
+  { __type__: 'cc.SceneGlobals', ambient: id(9), shadows: id(11), _skybox: id(10) },
   { __type__: 'cc.AmbientInfo', _skyColorHDR: v4(0, 0, 0, 0.52), _skyColor: v4(0, 0, 0, 0.52), _skyIllumHDR: 20000, _skyIllum: 20000, _groundAlbedoHDR: v4(0, 0, 0, 0),
     _groundAlbedo: v4(0, 0, 0, 0), _skyColorLDR: v4(0.2, 0.5, 0.8, 1), _skyIllumLDR: 20000, _groundAlbedoLDR: v4(0.2, 0.2, 0.2, 1) },
   { __type__: 'cc.SkyboxInfo', _envLightingType: 0, _envmapHDR: null, _envmap: null, _envmapLDR: null, _diffuseMapHDR: null, _diffuseMapLDR: null, _enabled: false, _useHDR: true },

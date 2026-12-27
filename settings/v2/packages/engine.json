@@ -54,7 +54,7 @@
             "_value": true
           },
           "ui": {
-            "_value": false
+            "_value": true
           },
           "particle": {
             "_value": false
@@ -180,6 +180,7 @@
           "base",
           "gfx-webgl",
           "2d",
+          "ui",
           "affine-transform",
           "legacy-pipeline"
         ],

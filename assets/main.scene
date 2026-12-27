@@ -258,9 +258,7 @@
     },
     "_skybox": {
       "__id__": 10
-    },
-    "fog": null,
-    "octree": null
+    }
   },
   {
     "__type__": "cc.AmbientInfo",

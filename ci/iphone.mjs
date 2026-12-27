@@ -8,7 +8,7 @@ import { ROUTE, steer } from './route.mjs';
 const [, , phone, site] = process.argv;
 mkdirSync('shots', { recursive: true });
 const report = (ROUTE, steer) => {
-  const send = (kind, value) => fetch('/report', { method: 'POST', body: JSON.stringify([kind, value]) });
+  const send = (kind, value) => fetch('/report', { method: 'POST', body: JSON.stringify([kind, value]) }).catch(() => {}); // 模擬器忙的時候回報可能逾時，不是遊戲的錯
   addEventListener('error', (e) => send('錯誤', `${e.message} ${e.filename}:${e.lineno}`), true);
   addEventListener('unhandledrejection', (e) => send('錯誤', String(e.reason?.stack ?? e.reason)));
   for (const k of ['error', 'warn']) {
@@ -45,7 +45,7 @@ const report = (ROUTE, steer) => {
   };
   // 截完開始畫面，外面會把 go 設成 true
   const wait = setInterval(async () => {
-    if (globalThis.__trial?.phase !== 'title' || (await (await fetch('/go')).text()) !== 'yes') return;
+    if (globalThis.__trial?.phase !== 'title' || (await fetch('/go').then((r) => r.text(), () => '')) !== 'yes') return;
     clearInterval(wait);
     const b = __trial.boxes().find((q) => q.name === 'button');
     touch('touchstart', b.x + b.w / 2, b.y + b.h / 2);

@@ -41,10 +41,14 @@ const report = () => {
     for (const k of ['clear', 'drawElements', 'drawArrays', 'linkProgram', 'compileShader', 'texImage2D', 'texSubImage2D', 'bufferData', 'bufferSubData', 'bindFramebuffer', 'checkFramebufferStatus', 'viewport', 'scissor']) {
       const f = c[k];
       c[k] = function (...a) {
+        const t = performance.now();
         const r = f.apply(c, a);
         count[k] = (count[k] ?? 0) + 1;
         after[k]?.(a[0]);
+        if (c.isContextLost()) { once('錯誤', `${k} 之後繪圖環境中斷`); return r; }
         const e = c.getError();
+        const ms = Math.round(performance.now() - t);
+        if (ms > 300) once('很慢', { k, 毫秒: ms, 第幾次: count[k] });
         if (e) once('錯誤', `${k} 之後 getError ${e} 參數 ${a.map((v) => (typeof v === 'number' ? v : v?.constructor?.name)).join(',')}`);
         if (/^(draw|clear)/.test(k)) once('繪圖', { k, a: k === 'clear' ? a : a.slice(0, 1), 目標: c.getParameter(c.FRAMEBUFFER_BINDING) ? '離屏' : '螢幕', 範圍: [...c.getParameter(c.VIEWPORT)], 剪裁: c.isEnabled(c.SCISSOR_TEST) && [...c.getParameter(c.SCISSOR_BOX)], 底色: [...c.getParameter(c.COLOR_CLEAR_VALUE)].map((v) => +v.toFixed(3)), 遮罩: c.getParameter(c.COLOR_WRITEMASK).join() });
         if (k === 'drawElements' || k === 'clear') {
@@ -74,13 +78,16 @@ const say = (...a) => {
   console.log(line);
   appendFileSync('shots/log.txt', `${line}\n`);
 };
-// 對照：五塊畫布各用一種設定塗成綠色。這頁也看不到綠色，就是模擬器的 WebGL 不能顯示
-const PLAIN = `<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="font:20px sans-serif">
-<canvas id="z" width="80" height="40"></canvas> 2D<br><script>
-document.getElementById('z').getContext('2d').fillStyle='green';document.getElementById('z').getContext('2d').fillRect(0,0,80,40);
-for (const o of [{}, {antialias:false}, {preserveDrawingBuffer:true}, {two:1,antialias:false}, {two:1,alpha:false,antialias:true,stencil:true,depth:true}]) {
-  const c=document.createElement('canvas');c.width=300;c.height=60;document.body.append(c,JSON.stringify(o),document.createElement('br'));
-  const g=c.getContext(o.two?'webgl2':'webgl',o);(function f(){g.clearColor(0,0.7,0,1);g.clear(g.COLOR_BUFFER_BIT);requestAnimationFrame(f)})();
+// 對照：最簡單的三角形，WebGL 1 和 2 各一個，計算第一次畫要多久、會不會中斷
+const PLAIN = `<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="font:20px sans-serif"><script>
+const send=(k,v)=>fetch('/report',{method:'POST',body:JSON.stringify([k,v])});
+for (const type of ['webgl','webgl2']) {
+  const c=document.createElement('canvas');c.width=300;c.height=150;document.body.append(type,document.createElement('br'),c,document.createElement('br'));
+  c.addEventListener('webglcontextlost',()=>send('三角形','中斷 '+type));
+  const g=c.getContext(type),p=g.createProgram();
+  for (const [k,x] of [[g.VERTEX_SHADER,'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}'],[g.FRAGMENT_SHADER,'void main(){gl_FragColor=vec4(0.,.7,0.,1.);}']]) { const h=g.createShader(k);g.shaderSource(h,x);g.compileShader(h);g.attachShader(p,h); }
+  g.linkProgram(p);g.useProgram(p);g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,0,1]),g.STATIC_DRAW);g.enableVertexAttribArray(0);g.vertexAttribPointer(0,2,g.FLOAT,false,0,0);
+  let n=0;(function f(){const t=performance.now();g.clear(g.COLOR_BUFFER_BIT);g.drawArrays(g.TRIANGLES,0,3);const q=new Uint8Array(4);g.readPixels(150,60,1,1,g.RGBA,g.UNSIGNED_BYTE,q);if(n++<2||n===200)send('三角形',{type,第幾次:n,毫秒:Math.round(performance.now()-t),像素:[...q],中斷:g.isContextLost()});requestAnimationFrame(f)})();
 }</script>`;
 const server = createServer(async (req, res) => {
   if (req.url === '/report') {
@@ -88,13 +95,14 @@ const server = createServer(async (req, res) => {
     for await (const d of req) body += d;
     const [kind, value] = JSON.parse(body);
     if (value?.階段) phase = value.階段;
+    if (kind === '三角形') triangle++;
     say(kind, JSON.stringify(value));
     return res.end();
   }
   if (req.url === '/plain') return res.writeHead(200, { 'content-type': 'text/html' }).end(PLAIN);
   const r = await fetch(new URL(`.${req.url}`, site));
   let data = Buffer.from(await r.arrayBuffer());
-  if (req.url === '/') data = data.toString().replace('<head>', `<head><script>(${report})()</script>`);
+  if (/^\/(\?|$)/.test(req.url)) data = data.toString().replace('<head>', `<head><script>(${report})()</script>`);
   res.writeHead(r.status, { 'content-type': r.headers.get('content-type') ?? 'text/plain' }).end(data);
 });
 await new Promise((ok) => server.listen(8123, '127.0.0.1', ok));
@@ -103,12 +111,17 @@ const sim = async (...a) => {
   // 不能用同步版本，伺服器要同時回應
   return new Promise((ok) => spawn('xcrun', ['simctl', ...a], { stdio: 'inherit' }).on('exit', ok));
 };
-for (let i = 0; i < 5 && (await sim('openurl', phone, 'http://127.0.0.1:8123/#debug')); i++) await sleep(5);
-for (let i = 0; i < 24 && phase !== 'title'; i++) await sleep(5);
-await sleep(15);
-await sim('io', phone, 'screenshot', 'shots/iphone.png');
-await sim('openurl', phone, 'http://127.0.0.1:8123/plain');
-await sleep(20);
-await sim('io', phone, 'screenshot', 'shots/plain.png');
+const visit = async (path, name, done, limit) => {
+  say('開啟', name);
+  for (let i = 0; i < 5 && (await sim('openurl', phone, `http://127.0.0.1:8123${path}`)); i++) await sleep(5);
+  for (let i = 0; i < limit && !done(); i += 3) await sleep(3);
+  await sleep(6);
+  await sim('io', phone, 'screenshot', `shots/${name}.png`);
+};
+let triangle = 0;
+await visit('/plain', '1-triangle', () => triangle >= 6, 60);
+await visit('/#debug', '2-first', () => phase === 'title', 75);
+phase = '';
+await visit('/?again#debug', '3-second', () => phase === 'title', 60);
 say(phase === 'title' ? '到了開始畫面' : '沒有到開始畫面');
 process.exit(phase === 'title' ? 0 : 1);

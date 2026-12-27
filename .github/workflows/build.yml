@@ -82,7 +82,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        engine: [chromium, webkit]
+        include:
+          - { engine: chromium, phone: android }
+          - { engine: webkit, phone: iphone }
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -103,7 +105,7 @@ jobs:
       - name: 從頭打到過關
         run: |
           code=0
-          for v in 367x646 390x844 844x390 desktop; do node ci/e2e.mjs web ${{ matrix.engine }} $v shots & done
+          for v in 367x646 390x844 844x390 desktop ${{ matrix.phone }}; do node ci/e2e.mjs web ${{ matrix.engine }} $v shots & done
           for j in $(jobs -p); do wait $j || code=1; done
           exit $code
       - name: 留下截圖

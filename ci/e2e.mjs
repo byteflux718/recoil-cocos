@@ -1,5 +1,5 @@
 // 打開打包好的網頁版，用真的觸控或滑鼠從開始畫面打到過關。
-// 用法：node e2e.mjs <網頁版資料夾或網址> <chromium|webkit> <367x646|390x844|844x390|desktop> [輸出資料夾]
+// 用法：node e2e.mjs <網頁版資料夾或網址> <chromium|webkit> <367x646|390x844|844x390|desktop|iphone|android> [輸出資料夾]
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { finger, launch, open, point, ROUTE, serve, steer, VIEWS } from './kit.mjs';
 

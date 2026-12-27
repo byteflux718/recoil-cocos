@@ -2,7 +2,7 @@
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize } from 'node:path';
-import { chromium, webkit } from 'playwright';
+import { chromium, devices, webkit } from 'playwright';
 
 const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.wasm': 'application/wasm', '.ico': 'image/x-icon' };
 export async function serve(dir) {
@@ -29,6 +29,9 @@ export const VIEWS = {
   '390x844': { ...phone, viewport: { width: 390, height: 844 } },
   '844x390': { ...phone, viewport: { width: 844, height: 390 } },
   desktop: { viewport: { width: 1440, height: 900 } },
+  // 帶手機的瀏覽器身分：Cocos 會因此走另一段程式
+  iphone: devices['iPhone 15'],
+  android: devices['Pixel 7'],
 };
 export const launch = (engine) => (engine === 'webkit' ? webkit.launch() : chromium.launch({ args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }));
 

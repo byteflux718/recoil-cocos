@@ -213,7 +213,8 @@ try {
           }
           picked++;
           await press('卡1');
-          await page.waitForTimeout(250);
+          // 選中的卡先放大一下才收掉；還有下一張時會重新計時
+          await page.waitForFunction(() => __trial.phase !== 'picking' || __trial.phaseT < 0.3);
         }
         continue;
       }

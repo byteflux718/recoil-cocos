@@ -1,0 +1,19 @@
+{
+  "name": "recoil-cocos",
+  "outputName": "wechatgame",
+  "platform": "wechatgame",
+  "buildPath": "project://build",
+  "taskName": "wechatgame",
+  "debug": false,
+  "md5Cache": false,
+  "sourceMaps": false,
+  "mainBundleCompressionType": "merge_dep",
+  "packages": {
+    "wechatgame": {
+      "appid": "wx6ac3f5090a6b99c5",
+      "orientation": "portrait",
+      "separateEngine": false,
+      "highPerformanceMode": false
+    }
+  }
+}

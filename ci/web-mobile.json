@@ -1,0 +1,17 @@
+{
+  "name": "recoil-cocos",
+  "outputName": "web-mobile",
+  "platform": "web-mobile",
+  "buildPath": "project://build",
+  "taskName": "web-mobile",
+  "debug": false,
+  "md5Cache": false,
+  "sourceMaps": false,
+  "mainBundleCompressionType": "merge_dep",
+  "packages": {
+    "web-mobile": {
+      "orientation": "auto",
+      "embedWebDebugger": false
+    }
+  }
+}

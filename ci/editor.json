@@ -1,0 +1,14 @@
+{
+  "version": "3.8.8",
+  "source": "https://creator-api.cocos.com/api/cocoshub/editor_version_list",
+  "win32": {
+    "url": "https://download.cocos.com/CocosCreator/v3.8.8/CocosCreator-v3.8.8-win-121518.zip",
+    "size": 1027270586,
+    "sha256": ""
+  },
+  "darwin": {
+    "url": "https://download.cocos.com/CocosCreator/v3.8.8/CocosCreator-v3.8.8-mac-121518.zip",
+    "size": 1181883559,
+    "sha256": ""
+  }
+}

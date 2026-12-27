@@ -1,0 +1,17 @@
+{
+  "name": "recoil-cocos",
+  "outputName": "bytedance-mini-game",
+  "platform": "bytedance-mini-game",
+  "buildPath": "project://build",
+  "taskName": "bytedance-mini-game",
+  "debug": false,
+  "md5Cache": false,
+  "sourceMaps": false,
+  "mainBundleCompressionType": "merge_dep",
+  "packages": {
+    "bytedance-mini-game": {
+      "appid": "testappid",
+      "orientation": "portrait"
+    }
+  }
+}

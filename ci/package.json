@@ -1,0 +1,13 @@
+{
+  "name": "recoil-cocos-ci",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@cocos/creator-types": "3.8.8",
+    "playwright": "1.66.1",
+    "typescript": "5.9.3"
+  }
+}

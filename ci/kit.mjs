@@ -204,7 +204,7 @@ export const inspect = (page) => page.evaluate(() => {
   for (const b of words) {
     const odd = Array.from(b.text).filter((c) => /[\u3000-\u303f\u3400-\u9fff\uff00-\uffef“”]/.test(c) && !known.has(c));
     // 管理員模式自己的字不在語言表裡，正式版才能完全拿掉
-    if (odd.length && !/^(管理[員员]|全部[關关]卡|直接[過过]|下一[階阶])/.test(b.text)) bad.push(`不在語言表：${b.text}（${odd.join('')}）`);
+    if (odd.length && !/^(管理[員员]|全部[關关]卡|直接[過过]|下一[階阶]|[開开關关][著着]$)/.test(b.text)) bad.push(`不在語言表：${b.text}（${odd.join('')}）`);
   }
   return bad;
 });

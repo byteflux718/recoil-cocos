@@ -159,7 +159,7 @@ export class Sound {
     if (this.ctx instanceof Basic) this.ctx.tick();
     if (!this.music || !this.cfg.music) return;
     if (this.music instanceof Tape) {
-      this.music.tick(dt);
+      this.music.tick();
       return;
     }
     this.music.setTension(tension, dt);

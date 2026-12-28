@@ -91,7 +91,7 @@ for (const [name, options, route] of list) {
       await tap(183, 330);
     }
     if (route) {
-      check('音樂播得出來', await music(9000));
+      check('音樂播得出來', await music(12000));
       const l = await listen(loop === 'none' ? options.song * 2000 + 600 : 1200);
       check('音樂連續、只有一首', l.gap < 450 && l.both < 200, l);
       check('走對的路', (await page.evaluate(() => __trial.sound.music.route)) === route);

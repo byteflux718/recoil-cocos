@@ -221,6 +221,10 @@ export class Hud {
       if (this.bannerT <= 0) this.banner.active = false;
     }
   }
+  /** 重擊鈕現在畫成「好了」沒有；收起來時是 null。自動測試用 */
+  get mark(): boolean | null {
+    return this.heavy.node.active ? this.lit : null;
+  }
   /** 不在玩的時候只留下成績，其他收起來 */
   rest(playing: boolean): void {
     this.banner.active = playing && this.bannerT > 0;

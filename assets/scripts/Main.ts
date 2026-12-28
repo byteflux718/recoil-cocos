@@ -736,7 +736,7 @@ export class Main extends Component {
           return walk(self.top);
         },
         /** 重擊鈕畫的是不是「好了」；沒有這顆鈕時是 null */
-        get lit() { return self.hud && self.at?.heavy ? self.hud.lit : null; },
+        get lit() { return self.hud && self.at?.heavy ? self.hud.mark : null; },
         get wiping() { return self.sky.wiping; },
         toScreen: self.toScreen,
         cheat: (what: 'win' | 'fail' | 'levelUp') => {

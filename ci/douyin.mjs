@@ -49,7 +49,7 @@ export function douyin(o = {}) {
         n.start = (when = 0) => {
           if (!Number.isFinite(when)) throw new TypeError('start 的時間不是數字');
           if (s) throw new Error('同一段聲音不能播兩次');
-          s = { what: n.buffer.duration > 3 ? 'music' : 'sfx', by: 'ctx', wait: Math.max(0, when - clock()), left: n.buffer.duration, quiet: () => quiet(inside.to), run, live: () => run() && s.wait <= 0 };
+          s = { born: performance.now(), what: n.buffer.duration > 3 ? 'music' : 'sfx', by: 'ctx', wait: Math.max(0, when - clock()), left: n.buffer.duration, quiet: () => quiet(inside.to), run, live: () => run() && s.wait <= 0 };
           log.push([now(), 'ctx', s.what]);
           live.add(s);
           s.done = () => {
@@ -97,7 +97,7 @@ export function douyin(o = {}) {
         if (inner === 'error') return tell('Error', { errCode: 10001, errMsg: '系統錯誤' });
         // 有的手機沒有任何回報，就是不出聲
         if (inner === 'dumb' || !touch.yes || s) return;
-        s = { what: 'music', by: 'inner', src, left: song, quiet: () => volume === 'ok' && a.__v === 0, live: () => true, run: () => true };
+        s = { born: performance.now(), what: 'music', by: 'inner', src, left: song, quiet: () => volume === 'ok' && a.__v === 0, live: () => true, run: () => true };
         log.push([now(), 'inner', src]);
         live.add(s);
         s.done = () => {
@@ -127,8 +127,10 @@ export function douyin(o = {}) {
     last = t;
     for (const s of live) {
       if (!s.run()) continue;
-      if (s.wait > 0) s.wait -= dt;
-      else if ((s.left -= dt) <= 0) s.done();
+      // 這一輪才開始的，不能把開始之前的時間也算進去
+      const d = Math.min(dt, (t - s.born) / 1000);
+      if (s.wait > 0) s.wait -= d;
+      else if ((s.left -= d) <= 0) s.done();
     }
   }, 15);
 

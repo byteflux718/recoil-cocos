@@ -22,7 +22,7 @@ interface Loop { source: AudioBufferSourceNode; end: number }
 const pathOf = (id: SongId): string => `audio/${id}.mp3`;
 /** 叫了沒播，隔多久再叫一次（秒）；叫幾次還是沒動靜就換一條路 */
 const RETRY = 1.2;
-const TRIES = 4;
+const TRIES = 3;
 
 export class Tape {
   want: SongId | null = null;
@@ -37,6 +37,8 @@ export class Tape {
   private away = false;
   private quiet = false;
   private lost = 0;
+  /** 上次檢查的時間：遊戲時間在慢的手機上會變慢，所以自己看錶 */
+  private then = 0;
   private tries = 0;
   private pokes = 0;
   /** 兩條路各失敗過幾次 */
@@ -235,7 +237,10 @@ export class Tape {
   }
 
   /** 每個畫面呼叫一次：接下一輪；沒在播就再叫一次 */
-  tick(dt: number): void {
+  tick(): void {
+    const now = Date.now() / 1000;
+    const dt = Math.min(0.5, Math.max(0, now - this.then));
+    this.then = now;
     if (!this.active) return;
     if (this.route === 'buffer') {
       const last = this.loops[this.loops.length - 1];

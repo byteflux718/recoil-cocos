@@ -5,7 +5,7 @@ export const hans: Table = {
   self: '简体',
   game: '后坐力',
   home: {
-    lead: '朝哪开枪，就往反方向飞。', play: '闯关', endless: '无尽模式', daily: '每日挑战', ship: '换飞船', settings: '设置',
+    lead: '朝哪开枪，就往反方向飞。', play: '闯关', endless: '无尽模式', daily: '每日挑战', ship: '飞船', settings: '设置',
     touch: [['拖动', '朝拖动方向连射'], ['第二根手指或重击键', '按住蓄力，松开重击']], mouse: [['按住左键', '瞄准连射'], ['右键或空格键', '按住蓄力，松开重击']],
     shipSide: '飞船往这边', shotSide: '子弹往这边',
   },

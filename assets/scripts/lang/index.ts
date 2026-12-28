@@ -23,12 +23,15 @@ export const t = (): Table => LANGS[now].table;
 
 /**
  * 從系統語言猜要用哪一種。看得出是繁體或簡體就用那一種；看不出來（例如英文，或只寫「zh」）用 other。
- * 開啟畫面還沒有這個檔案可用，platform/boot.js 裡有同樣的規則，自動測試會比對兩邊。
+ * 開啟畫面還沒有這個檔案可用，ci/page.mjs 的 pick 有同樣的規則，自動測試會比對兩邊。
  */
 export function guess(system: string, other: Lang): Lang {
   const s = system.toLowerCase().replace(/_/g, '-');
-  if (/^zh.*(hant|tw|hk|mo)/.test(s)) return 'hant';
-  if (/^zh.*(hans|cn|sg|my)/.test(s)) return 'hans';
+  // 先看寫明的文字，再看地區：zh-Hans-HK 是簡體
+  if (/^zh.*hant/.test(s)) return 'hant';
+  if (/^zh.*hans/.test(s)) return 'hans';
+  if (/^zh.*-(tw|hk|mo)/.test(s)) return 'hant';
+  if (/^zh.*-(cn|sg|my)/.test(s)) return 'hans';
   return other;
 }
 

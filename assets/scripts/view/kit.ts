@@ -268,21 +268,23 @@ const wide = (s: string, size: number): number => Array.from(s).reduce((n, c) =>
 /** 中文先在標點後面換行，不把詞切開；每行盡量一樣長。和 main 的 phrase() 加 text-wrap: balance 效果相同 */
 export function wrap(value: string, size: number, max: number): string[] {
   const bits = value.match(/[^，。、：；！？）]+[，。、：；！？）]*|[，。、：；！？）]+/g) ?? [value];
+  /** 行尾的標點只占半格，超出一點沒關係，總比掉到下一行開頭好 */
+  const hang = (s: string): number => wide(s.replace(/[，。、：；！？）]$/, ''), size);
   const pack = (room: number): string[] => {
     const lines: string[] = [];
     for (const b of bits) {
       const last = lines[lines.length - 1];
       if (last !== undefined && wide(last + b, size) <= room) lines[lines.length - 1] = last + b;
-      else if (wide(b, size) <= room) lines.push(b);
+      else if (hang(b) <= room) lines.push(b);
       else {
         // 一句比一行還長：在空白處斷（數字和後面的量詞不分開），沒有空白才斷字
         const glue = b.replace(/(\d) /g, '$1\u00a0');
-        const words = glue.includes(' ') ? glue.split(' ') : Array.from(b);
+        const words = glue.includes(' ') ? glue.split(' ') : b.match(/[^，。、：；！？）][，。、：；！？）]*|./g) ?? [b];
         const space = glue.includes(' ') ? ' ' : '';
         let line = '';
         for (const c of words) {
           const more = line ? line + space + c : c;
-          if (line && wide(more, size) > room) {
+          if (line && hang(more) > room) {
             lines.push(line);
             line = c;
           } else line = more;

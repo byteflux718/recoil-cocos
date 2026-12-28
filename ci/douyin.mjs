@@ -8,9 +8,9 @@ export function douyin(o = {}) {
   const now = () => (performance.now() - born) / 1000;
   const live = new Set();
   const log = [];
-  const touch = { yes: !locked };
-  addEventListener('pointerup', () => (touch.yes = true), true);
-  addEventListener('touchend', () => (touch.yes = true), true);
+  // locked：要碰幾次畫面才准出聲
+  const touch = { yes: !locked, n: 0 };
+  addEventListener('touchend', () => { if (++touch.n >= Number(locked)) touch.yes = true; }, true);
   const firm = (x) => Object.preventExtensions(x);
 
   // ---------- 進階聲音介面 ----------
@@ -49,7 +49,7 @@ export function douyin(o = {}) {
         n.start = (when = 0) => {
           if (!Number.isFinite(when)) throw new TypeError('start 的時間不是數字');
           if (s) throw new Error('同一段聲音不能播兩次');
-          s = { what: n.buffer.duration > 3 ? 'music' : 'sfx', by: 'ctx', left: Math.max(0, when - clock()) + n.buffer.duration, quiet: () => quiet(inside.to), run, live: () => run() };
+          s = { what: n.buffer.duration > 3 ? 'music' : 'sfx', by: 'ctx', wait: Math.max(0, when - clock()), left: n.buffer.duration, quiet: () => quiet(inside.to), run, live: () => run() && s.wait <= 0 };
           log.push([now(), 'ctx', s.what]);
           live.add(s);
           s.done = () => {
@@ -65,7 +65,9 @@ export function douyin(o = {}) {
         return firm(n);
       },
     };
-    if (decode !== 'none') c.decodeAudioData = (data, done, fail) => setTimeout(() => (decode === 'ok' ? done(c.createBuffer(2, 44100 * song, 44100)) : fail(new Error('解不開'))), 30);
+    const made = () => c.createBuffer(2, 44100 * song, 44100);
+    if (decode === 'promise') c.decodeAudioData = () => new Promise((done) => setTimeout(() => done(made()), 30));
+    else if (decode !== 'none') c.decodeAudioData = (data, done, fail) => setTimeout(() => (decode === 'ok' ? done(made()) : fail(new Error('解不開'))), 30);
     if (suspend) {
       c.suspend = () => { base = clock(); halted = true; };
       c.resume = () => { base = clock(); since = now(); halted = false; };
@@ -123,7 +125,11 @@ export function douyin(o = {}) {
     const t = performance.now();
     const dt = (t - last) / 1000;
     last = t;
-    for (const s of live) if (s.run() && (s.left -= dt) <= 0) s.done();
+    for (const s of live) {
+      if (!s.run()) continue;
+      if (s.wait > 0) s.wait -= dt;
+      else if ((s.left -= dt) <= 0) s.done();
+    }
   }, 15);
 
   // ---------- tt ----------
@@ -143,6 +149,8 @@ export function douyin(o = {}) {
   };
   if (inner === 'none') delete globalThis.tt.createInnerAudioContext;
   if (ctx === 'none') delete globalThis.tt.getAudioContext;
+  // 小遊戲裡沒有瀏覽器自己的聲音介面
+  globalThis.AudioContext = globalThis.webkitAudioContext = undefined;
   globalThis.__ear = {
     /** 現在真的聽得到的：音樂、音效各幾段 */
     now: () => {

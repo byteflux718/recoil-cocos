@@ -4,7 +4,7 @@ import { attempt } from './sound/report';
 
 /** 玩家選的語言和聲音，存在手機上，下次開啟沿用。遊戲進度不存 */
 export interface Prefs { lang: Lang; music: boolean; sfx: boolean }
-/** 開啟畫面（platform/boot.js）也會讀這一份 */
+/** 開啟畫面（ci/page.mjs 的 pick）也會讀這一份 */
 const KEY = 'recoil.prefs';
 
 const web = typeof navigator === 'undefined' ? null : navigator;

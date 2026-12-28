@@ -131,10 +131,10 @@ export class Sound {
 
   /** 有的手機退到背景後舊的聲音環境就不能用了，整個重建。音樂從頭開始 */
   rebuild(): void {
+    if (this.music instanceof Tape) this.music.resume();
     if (!this.ctx) return;
     this.ctx = null;
-    if (this.music instanceof Tape) this.music.resume();
-    else this.music = null;
+    if (!(this.music instanceof Tape)) this.music = null;
     this.last.clear();
     this.unlock();
   }

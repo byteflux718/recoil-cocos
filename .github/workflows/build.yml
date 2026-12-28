@@ -79,19 +79,40 @@ jobs:
 
   test:
     needs: build
+    name: ${{ matrix.name }}
     strategy:
       fail-fast: false
       matrix:
+        # each 的每一項各跑一次，@ 換成那一項
         include:
-          - { engine: webkit, part: menu, views: 367x646 390x844 844x390 desktop iphone }
-          - { engine: webkit, part: flow, views: 367x646 390x844 844x390 desktop iphone }
-          - { engine: chromium, part: menu, views: 367x646 390x844 844x390 desktop android }
+          - { name: WebKit 選單 繁體, engine: webkit, each: 367x646 390x844 844x390 desktop iphone, cmd: 'e2e.mjs packs/web-mobile webkit @ menu shots hant' }
+          - { name: WebKit 整條流程 繁體, engine: webkit, each: 367x646 390x844 844x390 desktop iphone, cmd: 'e2e.mjs packs/web-mobile webkit @ flow shots hant' }
+          - { name: Chromium 選單 繁體, engine: chromium, each: 367x646 390x844 844x390 desktop android, cmd: 'e2e.mjs packs/web-mobile chromium @ menu shots hant' }
+          - { name: WebKit 選單 簡體, engine: webkit, each: 367x646 390x844 844x390 desktop iphone, cmd: 'e2e.mjs packs/web-mobile webkit @ menu shots hans' }
+          - { name: WebKit 整條流程 簡體, engine: webkit, each: 367x646 390x844 844x390 desktop iphone, cmd: 'e2e.mjs packs/web-mobile webkit @ flow shots hans' }
+          - { name: Chromium 選單 簡體, engine: chromium, each: 367x646 390x844 844x390 desktop android, cmd: 'e2e.mjs packs/web-mobile chromium @ menu shots hans' }
           # Chromium 沒有顯示卡時很慢，擠在一起自動玩家會來不及反應，所以一個尺寸一台
-          - { engine: chromium, part: flow, views: 367x646 }
-          - { engine: chromium, part: flow, views: 390x844 }
-          - { engine: chromium, part: flow, views: 844x390 }
-          - { engine: chromium, part: flow, views: desktop }
-          - { engine: chromium, part: flow, views: android }
+          - { name: Chromium 整條流程 367x646 繁體, engine: chromium, each: 367x646, cmd: 'e2e.mjs packs/web-mobile chromium @ flow shots hant' }
+          - { name: Chromium 整條流程 390x844 繁體, engine: chromium, each: 390x844, cmd: 'e2e.mjs packs/web-mobile chromium @ flow shots hant' }
+          - { name: Chromium 整條流程 844x390 繁體, engine: chromium, each: 844x390, cmd: 'e2e.mjs packs/web-mobile chromium @ flow shots hant' }
+          - { name: Chromium 整條流程 desktop 繁體, engine: chromium, each: desktop, cmd: 'e2e.mjs packs/web-mobile chromium @ flow shots hant' }
+          - { name: Chromium 整條流程 android 繁體, engine: chromium, each: android, cmd: 'e2e.mjs packs/web-mobile chromium @ flow shots hant' }
+          - { name: Chromium 整條流程 367x646 簡體, engine: chromium, each: 367x646, cmd: 'e2e.mjs packs/web-mobile chromium @ flow shots hans' }
+          - { name: Chromium 整條流程 390x844 簡體, engine: chromium, each: 390x844, cmd: 'e2e.mjs packs/web-mobile chromium @ flow shots hans' }
+          - { name: Chromium 整條流程 844x390 簡體, engine: chromium, each: 844x390, cmd: 'e2e.mjs packs/web-mobile chromium @ flow shots hans' }
+          - { name: Chromium 整條流程 desktop 簡體, engine: chromium, each: desktop, cmd: 'e2e.mjs packs/web-mobile chromium @ flow shots hans' }
+          - { name: Chromium 整條流程 android 簡體, engine: chromium, each: android, cmd: 'e2e.mjs packs/web-mobile chromium @ flow shots hans' }
+          # 每一頁兩種語言
+          - { name: WebKit 每一頁, engine: webkit, each: 390x844 367x646 844x390, cmd: 'pages.mjs packs/web-mobile webkit @ shots' }
+          - { name: WebKit 每一頁（大螢幕）, engine: webkit, each: desktop iphone, cmd: 'pages.mjs packs/web-mobile webkit @ shots' }
+          - { name: Chromium 每一頁, engine: chromium, each: 390x844 844x390, cmd: 'pages.mjs packs/web-mobile chromium @ shots' }
+          - { name: Chromium 每一頁（其他）, engine: chromium, each: 367x646 android, cmd: 'pages.mjs packs/web-mobile chromium @ shots' }
+          - { name: Chromium 每一頁（桌面）, engine: chromium, each: desktop, cmd: 'pages.mjs packs/web-mobile chromium @ shots' }
+          # 模擬功能很少的抖音；開真正的微信、抖音包
+          - { name: 抖音聲音 WebKit, engine: webkit, each: 1 2 3 4 5 6 7 8 9 10 11 12 13 14, cmd: 'sound.mjs packs/web-mobile webkit @/14' }
+          - { name: 抖音聲音 Chromium 1, engine: chromium, each: 1 2 3 4 5 6 7, cmd: 'sound.mjs packs/web-mobile chromium @/14' }
+          - { name: 抖音聲音 Chromium 2, engine: chromium, each: 8 9 10 11 12 13 14, cmd: 'sound.mjs packs/web-mobile chromium @/14' }
+          - { name: 開微信、抖音包, engine: chromium, each: wechatgame bytedance-mini-game, cmd: 'pack.mjs packs/@ auto shots' }
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -103,24 +124,24 @@ jobs:
           node-version: 24
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: web-mobile
-          path: web
+          pattern: '{web-mobile,wechatgame,bytedance-mini-game}'
+          path: packs
       - name: 安裝瀏覽器和中文字型
         run: |
           (cd ci && npm ci && npm run typecheck && npx playwright install --with-deps ${{ matrix.engine }})
           sudo apt-get install -y -q fonts-noto-cjk
-      - name: 走過每一頁、打完兩關
-        run: |
-          code=0
-          for v in ${{ matrix.views }}; do node ci/e2e.mjs web ${{ matrix.engine }} $v ${{ matrix.part }} shots & done
-          for j in $(jobs -p); do wait $j || code=1; done
-          exit $code
+      - name: 測試
+        run: printf '%s\n' $EACH | xargs -P 4 -I@ sh -c "node ci/$CMD"
+        env:
+          EACH: ${{ matrix.each }}
+          CMD: ${{ matrix.cmd }}
       - name: 留下截圖
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: shots-${{ matrix.engine }}-${{ matrix.part }}-${{ strategy.job-index }}
+          name: shots-${{ strategy.job-index }}
           path: shots/
+          if-no-files-found: ignore
           retention-days: 14
 
   pages:

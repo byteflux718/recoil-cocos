@@ -1,7 +1,7 @@
 import { _decorator, Component, EventKeyboard, game, Game, Input, input, KeyCode, Label, Node, Rect, ResolutionPolicy, screen, sys, tween, UIOpacity, UITransform, view } from 'cc';
 import { Controls } from './Controls';
 import { Demo } from './fx/demo';
-import { LANGS, lang, setLang, t, titleOf, unlockOf, type Lang } from './lang/index';
+import { guess, LANGS, lang, setLang, t, titleOf, unlockOf, type Lang } from './lang/index';
 import { loadPrefs, savePrefs } from './prefs';
 import { LEVELS, levelStatus, levelUnlocked, nextLevel, recordResult, type CampaignProgress, type LevelResult } from './sim/campaign';
 import { STEP } from './sim/config';
@@ -725,6 +725,16 @@ export class Main extends Component {
         get field() { return self.field; },
         get lang() { return lang(); },
         get words() { return LANGS; },
+        guess,
+        offer: (list: World['offer']) => {
+          self.world.offer = list;
+          self.showPick();
+        },
+        /** 畫面上有沒有這張圖 */
+        shows: (name: string) => {
+          const walk = (n: Node): boolean => n.activeInHierarchy && (n.name === name || n.children.some(walk));
+          return walk(self.top);
+        },
         /** 重擊鈕畫的是不是「好了」；沒有這顆鈕時是 null */
         get lit() { return self.hud && self.at?.heavy ? self.hud.lit : null; },
         get wiping() { return self.sky.wiping; },

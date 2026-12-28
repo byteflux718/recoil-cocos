@@ -6,12 +6,18 @@ import { chromium, devices, webkit } from 'playwright';
 
 export { around, fight, ROUTE, steer } from './route.mjs';
 
-const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.wasm': 'application/wasm', '.ico': 'image/x-icon' };
-export async function serve(dir) {
+const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.wasm': 'application/wasm', '.ico': 'image/x-icon', '.mp3': 'audio/mpeg' };
+/** more：這裡找不到的檔案改到那裡找 */
+export async function serve(dir, more) {
   const missing = [];
   const server = createServer((req, res) => {
     const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname));
     let file = join(dir, path);
+    if (more && !existsSync(file) && existsSync(join(more, path))) {
+      res.writeHead(200, { 'content-type': TYPE[extname(path)] ?? 'application/octet-stream' });
+      createReadStream(join(more, path)).pipe(res);
+      return;
+    }
     if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
     if (!file.startsWith(normalize(dir)) || !existsSync(file)) {
       if (path !== '/favicon.ico') missing.push(path);
@@ -35,12 +41,18 @@ export const VIEWS = {
   iphone: devices['iPhone 15'],
   android: devices['Pixel 7'],
 };
+// 三種手機尺寸各放一顆假的膠囊按鈕和瀏海，數字照常見的手機；367x646 順便測只有基本聲音節點的平台
+export const EXTRA = {
+  '390x844': '&capsule=51,7,87,32&safe=47,0,34,0',
+  '844x390': '&capsule=8,54,87,32&safe=0,47,21,47',
+  '367x646': '&capsule=26,7,87,32&safe=20,0,0,0&audio=plain',
+};
 export const launch = (engine) => (engine === 'webkit' ? webkit.launch() : chromium.launch({ args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }));
 
 /** 開一頁，順便收集主控台錯誤和對外的請求 */
-export async function open(browser, url, view, before, extra = '') {
+export async function open(browser, url, view, before, extra = '', locale = 'zh-TW') {
   // 沒有顯示卡的電腦用 DPR=1 才跑得動
-  const ctx = await browser.newContext({ locale: 'zh-TW', ...VIEWS[view], ...(process.env.DPR ? { deviceScaleFactor: Number(process.env.DPR) } : {}) });
+  const ctx = await browser.newContext({ locale, ...VIEWS[view], ...(process.env.DPR ? { deviceScaleFactor: Number(process.env.DPR) } : {}) });
   const page = await ctx.newPage();
   const problems = [];
   page.on('pageerror', (e) => problems.push(`pageerror ${e.message}`));
@@ -71,6 +83,87 @@ export async function finger(page, engine) {
   }, [type, x, y]);
   return { down: send('touchstart'), move: send('touchmove'), up: send('touchend') };
 }
+
+/** 照按鈕的代號操作遊戲。代號和語言無關，見 view/kit.ts 的 Button */
+export async function hands(page, engine, touch, fail = async () => {}) {
+  const f = touch ? await finger(page, engine) : null;
+  /** 失敗時說清楚卡在哪裡 */
+  const state = () => page.evaluate(() => JSON.stringify([__trial.phase, __trial.phaseT, __trial.busy, __trial.level, __trial.world.t, __trial.world.offer, __trial.world.over, ...__trial.boxes().filter((q) => q.name === 'button').map((q) => q.text)]));
+  const tap = async (x, y) => {
+    if (f) {
+      await f.down(x, y);
+      await f.up(x, y);
+    } else await page.mouse.click(x, y);
+  };
+  const button = async (id) => {
+    // 進場動畫開始前是透明的，等它出現
+    const find = (t) => __trial.boxes().filter((q) => q.name === 'button' && q.text === t && q.w > 0).at(-1);
+    const b = await page.waitForFunction(find, id, { timeout: 30000 }).catch(() => null);
+    if (!b) {
+      await fail('missing').catch(() => {});
+      throw new Error(`找不到按鈕「${id}」：${await state()}`);
+    }
+    return b.jsonValue();
+  };
+  const press = async (id) => {
+    const b = await button(id);
+    await tap(b.x + b.w / 2, b.y + b.h / 2);
+  };
+  const until = (p) => page.waitForFunction((x) => __trial.phase === x && !__trial.busy, p, { timeout: 30000 }).catch(async () => {
+    await fail('stuck').catch(() => {});
+    throw new Error(`等不到「${p}」：${await state()}`);
+  });
+  return { f, tap, button, press, until, state };
+}
+
+/**
+ * 檢查目前這一頁：文字和按鈕不能超出畫面、被膠囊蓋住，文字不能互相重疊、不能超出按鈕，
+ * 每個字都要在目前的語言表裡（漏翻的字會是另一種語言，或表裡沒有的）。回傳找到的問題。
+ */
+export const inspect = (page) => page.evaluate(() => {
+  const bad = [];
+  let all = __trial.boxes().filter((b) => b.w > 0);
+  // 提示本來就會暫時蓋在按鈕上；場上飄起來的得分數字本來就會經過別的字，網頁版也是
+  const words = all.filter((b) => b.name === 'text');
+  all = all.filter((b) => b.layer !== 'toast' && !/^[+-]?\d+$/.test(b.layer === 'field' ? b.text : ''));
+  // 整頁的介面蓋在遊戲資訊上面時，只看上面那一層
+  if (all.some((b) => b.layer === 'pages')) all = all.filter((b) => b.layer !== 'hud-layer');
+  const hit = (a, b, pad) => a.x + pad < b.x + b.w && b.x + pad < a.x + a.w && a.y + pad < b.y + b.h && b.y + pad < a.y + a.h;
+  const within = (a, b) => a.x >= b.x - 1 && a.y >= b.y - 1 && a.x + a.w <= b.x + b.w + 1 && a.y + a.h <= b.y + b.h + 1;
+  const text = all.filter((b) => b.name === 'text');
+  const keys = all.filter((b) => b.name === 'button');
+  const capsule = __trial.room.capsule;
+  const screen = { x: 0, y: 0, w: innerWidth, h: innerHeight };
+  for (const b of all) {
+    if (b.scroll) continue;
+    if (!within(b, screen)) bad.push(`超出畫面：${b.text}`);
+    if (capsule && hit(b, capsule, 1)) bad.push(`被膠囊蓋住：${b.text}`);
+  }
+  text.forEach((a, i) => {
+    // 留 3 像素給描邊；跟著捲動的字會從標題列後面經過
+    for (const b of text.slice(i + 1)) if (a.scroll === b.scroll && hit(a, b, 3)) bad.push(`重疊：${a.text}／${b.text}`);
+    for (const b of keys) if (a.scroll === b.scroll && hit(a, b, 7) && !within(a, b)) bad.push(`蓋到按鈕：${a.text}／${b.text}`);
+  });
+  keys.forEach((a, i) => {
+    for (const b of keys.slice(i + 1)) if (a.scroll === b.scroll && hit(a, b, 1)) bad.push(`按鈕重疊：${a.text}／${b.text}`);
+  });
+  for (const b of text) if (b.text.length > 1 && b.text.split('\n').some((l) => /^[，。、：；！？）”」]/.test(l))) bad.push(`標點在一行的開頭：${b.text}`);
+  if (!text.length) bad.push('畫面上沒有字');
+  // 語言表裡出現過的字
+  const known = new Set();
+  const read = (v) => {
+    if (typeof v === 'string') Array.from(v, (c) => known.add(c));
+    else if (typeof v === 'function') read(v(1, ''));
+    else for (const x of Object.values(v)) read(x);
+  };
+  read(__trial.words[__trial.lang].table);
+  for (const l of Object.values(__trial.words)) read(l.table.self);
+  for (const b of words) {
+    const odd = Array.from(b.text).filter((c) => /[\u3000-\u303f\u3400-\u9fff\uff00-\uffef“”]/.test(c) && !known.has(c));
+    if (odd.length) bad.push(`不在語言表：${b.text}（${odd.join('')}）`);
+  }
+  return bad;
+});
 
 /** 滑鼠要放的位置：從船往 (dx, dy) 方向 120 像素；會超出畫面就靠近一點，不然瀏覽器收不到 */
 export function point(at, dx, dy, width, height) {

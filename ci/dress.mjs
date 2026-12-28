@@ -43,6 +43,8 @@ export function dress(dir, platform) {
     const o = JSON.parse(s);
     if (!o.splashScreen?.logo) throw new Error('標誌畫面的設定和預期不同');
     o.splashScreen.totalTime = 500;
+    // 標誌本身不動，只把底色從接近全黑換成和載入畫面一樣，前後才不會閃黑
+    o.splashScreen.background = { type: 'color', color: { x: 42 / 255, y: 33 / 255, z: 99 / 255, w: 1 } };
     return JSON.stringify(o);
   });
   if (web) {

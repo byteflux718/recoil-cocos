@@ -33,8 +33,11 @@ export const pick = (kept, system, other) => {
     if (l === 'hant' || l === 'hans') return l;
   } catch (e) { /* 內容壞了就當作沒存過 */ }
   const s = String(system || '').toLowerCase().replace(/_/g, '-');
-  if (/^zh.*(hant|tw|hk|mo)/.test(s)) return 'hant';
-  if (/^zh.*(hans|cn|sg|my)/.test(s)) return 'hans';
+  // 先看寫明的文字，再看地區：zh-Hans-HK 是簡體
+  if (/^zh.*hant/.test(s)) return 'hant';
+  if (/^zh.*hans/.test(s)) return 'hans';
+  if (/^zh.*-(tw|hk|mo)/.test(s)) return 'hant';
+  if (/^zh.*-(cn|sg|my)/.test(s)) return 'hans';
   return other;
 };
 /** 網頁的載入畫面。位置和顏色跟 view/Loading.ts 一樣；進度照已經收到的檔案大小算 */

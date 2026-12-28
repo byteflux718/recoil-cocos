@@ -28,7 +28,9 @@ export class Tape {
   want: SongId | null = null;
   route: Route = 'file';
   /** 這一首真的開始播了 */
-  heard = false;
+  private going = false;
+  /** 已經確定走得通的路：換歌、回到遊戲時直接用，不必從頭試 */
+  private proven: Route | null = null;
   private ctx: Basic | null = null;
   private out: AudioNode | null = null;
   private inner: Inner | null = null;
@@ -43,7 +45,10 @@ export class Tape {
   private loading = false;
   private loops: Loop[] = [];
 
-  constructor(private host: TapeHost) {
+  private host: TapeHost;
+
+  constructor(host: TapeHost) {
+    this.host = host;
     if (!host.createInnerAudioContext) this.route = 'buffer';
   }
   /** 音效的環境建好了，第二條路才走得通 */
@@ -51,6 +56,13 @@ export class Tape {
     this.ctx = ctx;
     this.out = out;
     if (this.route === 'buffer' && this.active) this.start();
+  }
+  get heard(): boolean {
+    return this.going;
+  }
+  private set heard(on: boolean) {
+    this.going = on;
+    if (on) this.proven = this.route;
   }
   private get active(): boolean {
     return this.want !== null && !this.away;
@@ -72,7 +84,7 @@ export class Tape {
     this.pokes++;
     this.tries = 0;
     this.failed = { file: 0, buffer: 0 };
-    if (this.host.createInnerAudioContext) this.route = 'file';
+    if (!this.proven && this.host.createInnerAudioContext) this.route = 'file';
     this.start();
   }
   suspend(): void {
@@ -121,6 +133,7 @@ export class Tape {
   }
   private giveUp(why: unknown): void {
     report(`music.${this.route}`, why);
+    this.proven = null;
     this.failed[this.route]++;
     const next: Route = this.route === 'file' ? 'buffer' : 'file';
     // 兩條路輪流試，都不行就停在原地，等玩家下次碰畫面

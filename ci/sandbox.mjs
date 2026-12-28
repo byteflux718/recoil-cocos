@@ -16,6 +16,8 @@ export function sandbox({ api, width, height, ratio, language, files }) {
     set: (_, k, v) => { G[k] = v; return true; },
   });
   const read = (path, binary) => {
+    // 快取資料夾一開始是空的
+    if (path.startsWith('http://usr')) throw new Error(`沒有檔案 ${path}`);
     const r = new XMLHttpRequest();
     r.open('GET', path, false);
     if (binary) r.overrideMimeType('text/plain; charset=x-user-defined');

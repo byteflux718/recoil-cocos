@@ -1,7 +1,7 @@
 import { Node } from 'cc';
 import { LANGS, lang, t, type Lang } from '../lang/index';
 import { VERSION } from '../version';
-import { Button, C, column, enter, gap, ghost, group, type Item, primary, row, second, Words } from './kit';
+import { Button, C, column, enter, gap, ghost, group, type Item, primary, row, second, text, Words, wrap } from './kit';
 import { Night } from './Sky';
 import type { Stage } from './stage';
 
@@ -103,9 +103,9 @@ export class Check {
     this.wait = 0.5;
     const lines = this.facts();
     if (!lines.some((l) => l.startsWith('!'))) lines.push(t().check.fine);
-    const text = lines.join('\n');
-    if (text === this.shown) return;
-    this.shown = text;
+    const all = lines.join('\n');
+    if (all === this.shown) return;
+    this.shown = all;
     this.list.destroyAllChildren();
     this.list.removeAllChildren();
     const { s } = this;
@@ -113,8 +113,12 @@ export class Check {
     // 橫向時分兩欄才放得下
     const cols = s.flat ? 2 : 1;
     const max = (s.w - e.left - e.right - 32 - (cols - 1) * 16) / cols;
-    const items = lines.map((l) => new Words(l, s.narrow ? 12 : 13, this.list, { max, lh: 1.35, left: true, line: 1.6, tint: l.startsWith('!') ? '#ffb39a' : C.ink }));
-    const half = Math.ceil(items.length / cols);
-    for (let i = 0; i < cols; i++) column(items.slice(i * half, (i + 1) * half), 3, 'start').at(e.left + 16 + i * (max + 16), this.top);
+    const size = s.narrow ? 12 : 13;
+    const rows = lines.reduce<[string, string][]>((all, l) => all.concat(wrap(l, size, max).map((r): [string, string] => [r, l.startsWith('!') ? '#ffb39a' : C.ink])), []);
+    const half = Math.ceil(rows.length / cols);
+    rows.forEach(([r, tint], i) => {
+      const n = text(r, size, this.list, { tint, line: 1.6, left: true, ax: 0 }).node;
+      n.setPosition(e.left + 16 + Math.floor(i / half) * (max + 16), -(this.top + (i % half) * size * 1.6 + size));
+    });
   }
 }

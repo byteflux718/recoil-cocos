@@ -25,7 +25,12 @@ const wall = (): number => Date.now() / 1000;
 class Param {
   private plan: { at: number; v: number }[] = [];
   private v = 1;
-  constructor(private raw: { value: number }, private ctx: Basic) {}
+  private raw: { value: number };
+  private ctx: Basic;
+  constructor(raw: { value: number }, ctx: Basic) {
+    this.raw = raw;
+    this.ctx = ctx;
+  }
   get value(): number {
     return this.v;
   }
@@ -59,7 +64,10 @@ class Param {
 
 /** 平台的節點包一層：接線時換回平台自己的 */
 class Wrap<R extends RawNode> {
-  constructor(readonly raw: R) {}
+  readonly raw: R;
+  constructor(raw: R) {
+    this.raw = raw;
+  }
   connect<T>(to: T): T {
     this.raw.connect((to as { raw?: unknown }).raw ?? to);
     return to;
@@ -78,8 +86,10 @@ class Gain extends Wrap<RawGain> {
 class Source extends Wrap<RawSource> {
   onended: (() => void) | null = null;
   private stopped = false;
-  constructor(raw: RawSource, private ctx: Basic) {
+  private ctx: Basic;
+  constructor(raw: RawSource, ctx: Basic) {
     super(raw);
+    this.ctx = ctx;
   }
   set buffer(b: unknown) {
     this.raw.buffer = b;
@@ -115,7 +125,10 @@ export class Basic {
   private woken = 0;
   private params = new Set<Param>();
   private todo: { at: number; f: () => void }[] = [];
-  constructor(readonly raw: RawContext) {}
+  readonly raw: RawContext;
+  constructor(raw: RawContext) {
+    this.raw = raw;
+  }
   /** 自己的時鐘：有的平台在解鎖之前，聲音環境的時間不會走 */
   get currentTime(): number {
     return wall() - this.born;

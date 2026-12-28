@@ -1,13 +1,13 @@
 // 打開打包好的網頁版，用真的觸控或滑鼠操作。分成兩段，可以同時跑：
 //   menu  首頁、地圖、說明、遊戲中的暫停、切到背景、靜音、WebGL 中斷
 //   flow  從首頁一路玩：第 1 關 → 過關 → 下一關 → 第 2 關 → 過關 → 地圖
-// 用法：node e2e.mjs <網頁版資料夾或網址> <chromium|webkit> <367x646|390x844|844x390|desktop|iphone|android> <menu|flow> [輸出資料夾]
+// 用法：node e2e.mjs <網頁版資料夾或網址> <chromium|webkit> <367x646|390x844|844x390|desktop|iphone|android> <menu|flow> [輸出資料夾] [hant|hans]
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { around, fight, finger, launch, open, point, ROUTE, serve, VIEWS } from './kit.mjs';
+import { around, EXTRA, fight, hands, inspect, launch, open, point, ROUTE, serve, VIEWS } from './kit.mjs';
 
-const [, , target, engine, view, part, out = 'out'] = process.argv;
+const [, , target, engine, view, part, out = 'out', lang = 'hant'] = process.argv;
 mkdirSync(out, { recursive: true });
-const name = `${engine}-${view}`;
+const name = `${engine}-${view}${lang === 'hans' ? '-hans' : ''}`;
 const menu = part === 'menu';
 let failed = 0;
 const check = (what, ok, info = '') => {
@@ -18,19 +18,13 @@ const site = target.startsWith('http') ? { url: target, missing: [], close() {} 
 const browser = await launch(engine);
 const touch = Boolean(VIEWS[view].hasTouch);
 const { width, height } = VIEWS[view].viewport;
-// 三種手機尺寸各放一顆假的膠囊按鈕和瀏海，數字照常見的手機；367x646 順便測只有基本聲音節點的平台
-const EXTRA = {
-  '390x844': '&capsule=51,7,87,32&safe=47,0,34,0',
-  '844x390': '&capsule=8,54,87,32&safe=0,47,21,47',
-  '367x646': '&capsule=26,7,87,32&safe=20,0,0,0&audio=plain',
-}[view] ?? '';
 const T = Date.now();
 try {
   const { page, problems } = await open(browser, site.url, view, (p) => p.addInitScript(() => {
     // 記下震動；電腦上的瀏覽器不會真的震
     globalThis.__buzz = [];
     Object.defineProperty(navigator, 'vibrate', { configurable: true, value: (x) => (globalThis.__buzz.push(x), true) });
-  }), EXTRA);
+  }), EXTRA[view] ?? '', lang === 'hans' ? 'zh-CN' : 'zh-TW');
   const T0 = Date.now();
   await page.waitForFunction(() => globalThis.__trial?.phase === 'title', null, { timeout: 60000 });
   console.log(`[${name}] 到首頁 ${Date.now() - T0} ms`);
@@ -58,105 +52,60 @@ try {
   const cues = () => page.evaluate(() => __cues.splice(0).map((c) => c[0]));
   const shot = (tag) => page.screenshot({ path: `${out}/cocos-${name}-${tag}.png` });
   const phase = () => page.evaluate(() => __trial.phase);
-  /** 失敗時說清楚卡在哪裡 */
-  const state = () => page.evaluate(() => JSON.stringify([__trial.phase, __trial.phaseT, __trial.busy, __trial.level, __trial.world.t, __trial.world.offer, __trial.world.over, ...__trial.boxes().filter((q) => q.name === 'button').map((q) => q.text)]));
-  const until = (p) => page.waitForFunction((x) => __trial.phase === x && !__trial.busy, p, { timeout: 30000 }).catch(async () => {
-    await shot('stuck').catch(() => {});
-    throw new Error(`等不到「${p}」：${await state()}`);
-  });
-  const f = touch ? await finger(page, engine) : null;
-  const tap = async (x, y) => {
-    if (f) {
-      await f.down(x, y);
-      await f.up(x, y);
-    } else await page.mouse.click(x, y);
-  };
+  const { f, press, until, state } = await hands(page, engine, touch, shot);
   const boxes = async () => (await page.evaluate(() => __trial.boxes())).filter((b) => b.w > 0);
-  const button = async (text) => {
-    // 進場動畫開始前是透明的，等它出現
-    const find = (t) => __trial.boxes().filter((q) => q.name === 'button' && q.text === t && q.w > 0).at(-1);
-    const b = await page.waitForFunction(find, text, { timeout: 30000 }).catch(() => null);
-    if (!b) {
-      await shot('missing').catch(() => {});
-      throw new Error(`找不到按鈕「${text}」：${await state()}`);
-    }
-    return b.jsonValue();
-  };
-  const press = async (text) => {
-    const b = await button(text);
-    await tap(b.x + b.w / 2, b.y + b.h / 2);
-  };
   /** 等到畫面上出現這段字 */
   const says = (part) => page.waitForFunction((t) => __trial.boxes().some((b) => b.layer === 'toast' && b.text.includes(t)), part, { timeout: 5000 }).then(() => true, () => false);
   const star = async () => page.evaluate(() => __trial.boxes().find((b) => b.text.startsWith('★'))?.text);
   const capsule = await page.evaluate(() => __trial.room.capsule);
-  /** 文字和按鈕：不能超出畫面、被膠囊蓋住，文字不能互相重疊，按鈕裡的字不能超出按鈕 */
+  /** 見 kit.mjs 的 inspect */
   const layout = async (where, wait = 700) => {
     // 等進場動畫停下來。慢的電腦上遊戲時間走得比較慢，所以兩種時間都要等
     await page.waitForTimeout(wait);
     await page.waitForFunction((t) => __trial.phaseT > t, wait / 1000);
-    let all = await boxes();
-    // 整頁的介面蓋在遊戲資訊上面時，只看上面那一層
-    // 提示本來就會暫時蓋在按鈕上
-    // 場上飄起來的得分數字本來就會經過別的字，main 也是
-    all = all.filter((b) => b.layer !== 'toast' && !/^[+-]?\d+$/.test(b.layer === 'field' ? b.text : ''));
-    if (all.some((b) => b.layer === 'pages')) all = all.filter((b) => b.layer !== 'hud-layer');
-    const bad = [];
-    const hit = (a, b, pad) => a.x + pad < b.x + b.w && b.x + pad < a.x + a.w && a.y + pad < b.y + b.h && b.y + pad < a.y + a.h;
-    const within = (a, b) => a.x >= b.x - 1 && a.y >= b.y - 1 && a.x + a.w <= b.x + b.w + 1 && a.y + a.h <= b.y + b.h + 1;
-    const text = all.filter((b) => b.name === 'text');
-    const keys = all.filter((b) => b.name === 'button');
-    for (const b of all) {
-      if (b.scroll) continue;
-      if (!within(b, { x: 0, y: 0, w: width, h: height })) bad.push(`超出畫面：${b.text}`);
-      if (capsule && hit(b, capsule, 1)) bad.push(`被膠囊蓋住：${b.text}`);
-    }
-    text.forEach((a, i) => {
-      // 留 3 像素給描邊；跟著捲動的字會從標題列後面經過
-      for (const b of text.slice(i + 1)) if (a.scroll === b.scroll && hit(a, b, 3)) bad.push(`重疊：${a.text}／${b.text}`);
-      for (const b of keys) if (a.scroll === b.scroll && hit(a, b, 7) && !within(a, b)) bad.push(`蓋到按鈕：${a.text}／${b.text}`);
-    });
-    keys.forEach((a, i) => {
-      for (const b of keys.slice(i + 1)) if (a.scroll === b.scroll && hit(a, b, 1)) bad.push(`按鈕重疊：${a.text}／${b.text}`);
-    });
-    check(`${where}：沒有超出、重疊${capsule ? '或被膠囊蓋住' : ''}`, text.length > 0 && !bad.length, bad.length ? bad : text.length);
-    if (process.env.SHOW) console.log(JSON.stringify(all));
+    const bad = await inspect(page);
+    check(`${where}：沒有超出、重疊、漏翻${capsule ? '或被膠囊蓋住' : ''}`, !bad.length, bad.length ? bad : '');
+    if (process.env.SHOW) console.log(JSON.stringify(await boxes()));
   };
+  /** 語言表的字 */
+  const word = (path) => page.evaluate((p) => p.split('.').reduce((o, k) => o[k], __trial.words[__trial.lang].table), path);
+
+  check('照系統語言', (await page.evaluate(() => __trial.lang)) === lang);
 
   // ---------- 首頁 ----------
   if (menu) {
     await layout('首頁');
     await shot('home');
     check('玩家動手之前沒有建立聲音', await page.evaluate(() => __trial.sound.ctx === null));
-    for (const b of ['無盡模式', '每日挑戰', '換船', '設定']) {
+    for (const b of ['endless', 'daily', 'ship']) {
       await press(b);
-      check(`「${b}」只有提示`, (await says('試做版沒有這個')) && (await phase()) === 'title');
+      check(`「${b}」只有提示`, (await says(await word('trial.none'))) && (await phase()) === 'title');
     }
     await layout('首頁加提示', 350);
     check('點過之後聲音開始，放首頁的音樂', await page.evaluate(() => __trial.sound.ctx?.state === 'running' && __trial.sound.song === 'title'));
-    await press('聲音');
+    await press('sound');
     await page.waitForTimeout(80);
     const quiet = await page.evaluate(() => __trial.sound.vol.gain.value < 1 && __trial.sound.cfg.music === false && __trial.sound.cfg.sfx === false);
-    await press('聲音');
+    await press('sound');
     await page.waitForTimeout(80);
     check('聲音開關可以關、可以開', quiet && (await page.evaluate(() => __trial.sound.cfg.music && __trial.sound.cfg.sfx)));
   }
   await cues();
 
   // ---------- 地圖 ----------
-  await press('闖關');
+  await press('play');
   await until('map');
   check('點「闖關」有按鈕聲', (await cues()).includes('ui'));
   if (menu) {
     await layout('地圖');
     await shot('map');
-    check('地圖十關都在，一開始 0 顆星', (await boxes()).filter((b) => /^關卡/.test(b.text)).length === 10 && (await star()) === '★ 0 / 30');
-    await press('關卡2');
-    check('第 2 關還鎖著，會說要先過第 1 關', (await says('先過第 1 關')) && (await phase()) === 'map');
-    await press('關卡3');
-    check('第 3 關鎖著', (await says('只有第 1、2 關')) && (await phase()) === 'map');
+    check('地圖十關都在，一開始 0 顆星', (await boxes()).filter((b) => /^level\d/.test(b.text)).length === 10 && (await star()) === '★ 0 / 30');
+    await press('level2');
+    check('第 2 關還鎖著，會說要先過第 1 關', (await says((await page.evaluate(() => { const l = __trial.words[__trial.lang].table.level; return l.unlock(1, l.names[0]); })))) && (await phase()) === 'map');
+    await press('level3');
+    check('第 3 關鎖著', (await says(await word('trial.levels'))) && (await phase()) === 'map');
     // 拖曳可以捲動，而且不會誤點
-    const scroll = () => page.evaluate(() => __trial.boxes().find((b) => b.text === '關卡1').y + __trial.boxes().find((b) => b.text === '關卡1').x);
+    const scroll = () => page.evaluate(() => __trial.boxes().find((b) => b.text === 'level1').y + __trial.boxes().find((b) => b.text === 'level1').x);
     const from = await scroll();
     if (view !== 'desktop') {
       const [a, b] = height > width ? [[width * 0.5, height * 0.7], [width * 0.5, height * 0.35]] : [[width * 0.7, height * 0.8], [width * 0.35, height * 0.8]];
@@ -167,28 +116,28 @@ try {
       check('地圖可以拖曳捲動', (await scroll()) < from - 60 && (await phase()) === 'map');
       await page.waitForTimeout(900);
     }
-    await press('‹ 主選單');
+    await press('home');
     await until('title');
-    await press('闖關');
+    await press('play');
     await until('map');
   }
   await page.waitForTimeout(500);
 
   // ---------- 說明 ----------
-  await press('關卡1');
+  await press('level1');
   await until('brief');
   if (menu) {
     await layout('第 1 關說明');
     await shot('brief');
-    await press('回地圖');
+    await press('back');
     await until('map');
     await page.waitForTimeout(500);
-    await press('關卡1');
+    await press('level1');
     await until('brief');
   }
   await page.waitForTimeout(500);
   await cues();
-  await press('出發');
+  await press('go');
   await until('playing');
   await page.waitForTimeout(400);
   const begin = await cues();
@@ -229,7 +178,7 @@ try {
             await shot('pick');
           }
           picked++;
-          await press('卡1');
+          await press('card1');
           // 選中的卡先放大一下才收掉；還有下一張時會重新計時
           await page.waitForFunction(() => __trial.phase !== 'picking' || __trial.phaseT < 0.3);
         }
@@ -290,7 +239,7 @@ try {
         await layout('沒過關', 1500);
         await shot('lose');
       }
-      await press('再試一次');
+      await press('main');
       await until('playing');
       await play(null);
     }
@@ -307,14 +256,14 @@ try {
   if (menu) {
     await layout('遊戲中', 100);
     // 暫停、切到背景
-    await press('暫停');
+    await press('pause');
     await until('paused');
     await layout('暫停');
     await shot('pause');
     const t0 = await page.evaluate(() => __trial.world.t);
     await page.waitForTimeout(300);
     check('暫停時遊戲停住，音樂悶住', (await page.evaluate(() => __trial.world.t)) === t0 && (await page.evaluate(() => __trial.sound.muffled)));
-    await press('繼續');
+    await press('resume');
     await until('playing');
     const hide = (v) => page.evaluate((h) => {
       Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
@@ -328,7 +277,7 @@ try {
     await page.waitForFunction(() => __trial.sound.ctx.state === 'running', null, { timeout: 5000 }).catch(() => {});
     check('回來：聲音恢復，停在暫停', (await phase()) === 'paused' && (await page.evaluate(() => __trial.sound.ctx.state)) === 'running');
     await page.waitForTimeout(300);
-    await press('重新開始');
+    await press('again');
     await until('playing');
     check('重新開始從頭來過', await page.evaluate(() => __trial.world.t < 1 && __trial.world.course.shards === 0 && __trial.world.shards.length === 8));
   } else {
@@ -336,12 +285,12 @@ try {
     const one = await finish('w1-1', 'play');
     await layout('過關', 200);
     await shot('win');
-    await press('下一關');
+    await press('main');
     await until('brief');
     check('「下一關」直接到第 2 關的說明', (await page.evaluate(() => __trial.level)) === 'w1-2');
     await layout('第 2 關說明');
     await shot('brief2');
-    await press('出發');
+    await press('go');
     await until('playing');
     await page.waitForTimeout(300);
     await layout('第 2 關遊戲中', 100);
@@ -357,14 +306,14 @@ try {
     }
     if (touch) check('重擊鈕的樣子和實際冷卻一致', wrong === 0 && seen.has(true) && (heavies === 0 || seen.has(false)), { 不一致: wrong });
     console.log(`[${name}] 選卡 ${picked} 次`);
-    await press('回地圖');
+    await press('map');
     await until('map');
     const won = [...one.stars, ...two.stars].filter(Boolean).length;
     check('回到地圖，星星數對', (await star()) === `★ ${won} / 30`, await star());
     await layout('過關後的地圖', 1200);
     await shot('map2');
-    await press('關卡3');
-    check('過第 2 關後，第 3 關仍然鎖著', (await says('只有第 1、2 關')) && (await phase()) === 'map');
+    await press('level3');
+    check('過第 2 關後，第 3 關仍然鎖著', (await says(await word('trial.levels'))) && (await phase()) === 'map');
   }
   check('沒有主控台錯誤、警告或對外請求', problems.length === 0, problems.slice(0, 6));
   check('沒有找不到的檔案', site.missing.length === 0, site.missing);

@@ -306,7 +306,7 @@ try {
     }
     if (touch) check('重擊鈕的樣子和實際冷卻一致', wrong === 0 && seen.has(true) && (heavies === 0 || seen.has(false)), { 不一致: wrong });
     console.log(`[${name}] 選卡 ${picked} 次`);
-    await press('map');
+    await press('main');
     await until('map');
     const won = [...one.stars, ...two.stars].filter(Boolean).length;
     check('回到地圖，星星數對', (await star()) === `★ ${won} / 30`, await star());

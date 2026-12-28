@@ -176,7 +176,10 @@ try {
         return { p, steps: __trial.log.length, t: w.t, x: q.x, y: q.y, vx: q.vx, vy: q.vy, n: w.course.shards, at: __trial.toScreen(q.x, q.y), left: w.shards[0]?.i, flip: l.flip, heavy: l.heavy, id: __trial.level, ready: q.heavyCd === 0, lit: __trial.lit, still: p === 'playing' && !w.course.result, foes: w.enemies.map((e) => [e.x, e.y, e.vx, e.vy]), wait: __trial.phaseT };
       });
       if (s.p === 'verdict') break;
-      if (s.id === 'w1-2' && s.still && s.lit !== null && s.t > 0.2) s.lit === s.ready ? seen.add(s.lit) : wrong++;
+      if (s.id === 'w1-2' && s.still && s.lit !== null && s.t > 0.2) {
+        if (s.lit === s.ready) seen.add(s.lit);
+        else wrong++;
+      }
       // 死亡的同一刻剛好升級時，會先選卡再結算（和 main 一樣），所以要等到結算才算完
       if (s.p === 'dying') {
         if (held) await (f ? f.up(cx, cy) : page.mouse.up());
@@ -266,7 +269,7 @@ try {
     await page.waitForFunction(() => __trial.phaseT > 1.9);
     const c = await cues();
     const won = r.result.stars.filter(Boolean).length;
-    check(`${id} 的聲音：開槍、撿碎片、過關旋律、每顆星一聲`, ['事件:shot', '事件:shard', '事件:goal', 'win'].every((k) => c.includes(k)) && c.filter((k) => /^star/.test(k)).length === won, [...new Set(c)].join(' '));
+    check(`${id} 的聲音：開槍、撿碎片、過關旋律、每顆星一聲`, ['事件:shot', '事件:shard', '事件:goal', 'win'].every((k) => c.includes(k)) && c.filter((k) => k.startsWith('star')).length === won, [...new Set(c)].join(' '));
     return r.result;
   };
   if (menu) {

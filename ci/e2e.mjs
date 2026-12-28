@@ -1,4 +1,4 @@
-// 打開打包好的網頁版，用真的觸控或滑鼠操作。分成兩段，可以同時跑：
+// 打開打包好的網頁版，用真的觸控或滑鼠操作。分成兩段：
 //   menu  首頁、地圖、說明、遊戲中的暫停、切到背景、靜音、WebGL 中斷
 //   flow  從首頁一路玩：第 1 關 → 過關 → 下一關 → 第 2 關 → 過關 → 地圖
 // 用法：node e2e.mjs <網頁版資料夾或網址> <chromium|webkit> <367x646|390x844|844x390|desktop|iphone|android> <menu|flow> [輸出資料夾] [hant|hans]
@@ -79,14 +79,14 @@ try {
     await layout('首頁');
     await shot('home');
     check('玩家動手之前沒有建立聲音', await page.evaluate(() => __trial.sound.ctx === null));
-    // 無盡模式：進得去、暫停可以回首頁。整局怎麼玩由 scripts/cocos-wild.ts 測
+    // 挑戰模式：進得去、暫停可以回首頁。整局怎麼玩由 scripts/cocos-wild.ts 測
     await press('endless');
     await until('playing');
-    check('無盡模式從第 1 波開始', await page.evaluate(() => __trial.level === null && __trial.world.wave === 1));
-    await layout('無盡模式');
+    check('挑戰模式從第 1 波開始', await page.evaluate(() => __trial.level === null && __trial.world.wave === 1));
+    await layout('挑戰模式');
     await press('pause');
     await until('paused');
-    await layout('無盡模式暫停');
+    await layout('挑戰模式暫停');
     await press('home');
     await until('title');
     // 按鈕還在滑進來時，慢的電腦會點到它剛才的位置

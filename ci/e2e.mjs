@@ -69,9 +69,6 @@ try {
     check(`${where}：沒有超出、重疊、漏翻${capsule ? '或被膠囊蓋住' : ''}`, !bad.length, bad.length ? bad : '');
     if (process.env.SHOW) console.log(JSON.stringify(await boxes()));
   };
-  /** 語言表的字 */
-  const word = (path) => page.evaluate((p) => p.split('.').reduce((o, k) => o[k], __trial.words[__trial.lang].table), path);
-
   /** 「先過第幾關」的提示 */
   const need = (n) => page.evaluate((i) => { const l = __trial.words[__trial.lang].table.level; return l.unlock(i, l.names[i - 1]); }, n);
 
@@ -82,11 +79,16 @@ try {
     await layout('首頁');
     await shot('home');
     check('玩家動手之前沒有建立聲音', await page.evaluate(() => __trial.sound.ctx === null));
-    for (const b of ['endless', 'daily']) {
-      await press(b);
-      check(`「${b}」只有提示`, (await says(await word('trial.none'))) && (await phase()) === 'title');
-    }
-    await layout('首頁加提示', 350);
+    // 無盡模式：進得去、暫停可以回首頁。整局怎麼玩由 scripts/cocos-wild.ts 測
+    await press('endless');
+    await until('playing');
+    check('無盡模式從第 1 波開始', await page.evaluate(() => __trial.level === null && __trial.world.wave === 1));
+    await layout('無盡模式');
+    await press('pause');
+    await until('paused');
+    await layout('無盡模式暫停');
+    await press('home');
+    await until('title');
     await press('ship');
     await until('ships');
     await layout('換船頁');

@@ -1,10 +1,10 @@
 // 用命令列叫 Cocos Creator 打包。用法：node ci/build.mjs <編輯器資料夾> <平台> [上限分鐘]
 // 編輯器的離開碼 36 才是成功；編輯器也可能打包完不結束，所以有時間上限，最後以產物為準。
 import { spawn, spawnSync } from 'node:child_process';
-import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createWriteStream, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { fixPage } from './page.mjs';
 import { fileURLToPath } from 'node:url';
+import { dress } from './dress.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const [, , editor, platform, minutes = '15'] = process.argv;
@@ -80,8 +80,9 @@ p.stderr.destroy();
 log.end();
 
 const made = join(root, 'build', platform);
-const page = join(made, 'index.html');
-if (existsSync(page)) writeFileSync(page, fixPage(readFileSync(page, 'utf8')));
+const need = platform.startsWith('web') ? ['index.html'] : ['game.js', 'game.json'];
+const missing = need.filter((f) => !existsSync(join(made, f)));
+if (!missing.length) dress(made, platform);
 let bytes = 0;
 let files = 0;
 (function walk(d) {
@@ -98,8 +99,6 @@ const result = { platform, os: process.platform, code, timedOut: late, seconds: 
 writeFileSync(join(out, `${platform}.json`), JSON.stringify(result));
 console.log('結果', JSON.stringify(result));
 // 需要的檔案都在才算成功，不能只看離開碼
-const need = platform.startsWith('web') ? ['index.html'] : ['game.js', 'game.json'];
-const missing = need.filter((f) => !existsSync(join(made, f)));
 if (code !== 36 || missing.length) {
   console.log(`::error::打包失敗：離開碼 ${code}，缺少 ${missing.join('、') || '無'}`);
   process.exit(1);

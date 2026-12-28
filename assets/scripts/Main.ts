@@ -1,7 +1,9 @@
 import { _decorator, Component, EventKeyboard, game, Game, Input, input, KeyCode, Label, Node, Rect, ResolutionPolicy, screen, sys, tween, UIOpacity, UITransform, view } from 'cc';
 import { Controls } from './Controls';
 import { Demo } from './fx/demo';
-import { LEVELS, levelStatus, levelUnlocked, nextLevel, recordResult, unlockText, type CampaignProgress, type LevelResult } from './sim/campaign';
+import { LANGS, lang, setLang, t, titleOf, unlockOf, type Lang } from './lang/index';
+import { loadPrefs, savePrefs } from './prefs';
+import { LEVELS, levelStatus, levelUnlocked, nextLevel, recordResult, type CampaignProgress, type LevelResult } from './sim/campaign';
 import { STEP } from './sim/config';
 import { gainXp, xpNeed } from './sim/growth';
 import type { Level } from './sim/levels';
@@ -9,19 +11,24 @@ import { clamp } from './sim/rules';
 import type { World } from './sim/types';
 import { choose } from './sim/waves';
 import { createLevelWorld, step } from './sim/world';
+import { facts } from './sound/facts';
 import { Haptics } from './sound/haptics';
 import { mini, mustRebuild } from './sound/platform';
+import { guard } from './sound/report';
 import { isMuted, newSettings, toggleMute } from './sound/settings';
 import { Sound } from './sound/sound';
+import { Tape } from './sound/tape';
 import { tensionOf } from './sound/tension';
 import { Brief } from './view/Brief';
 import { roomOf, type Room } from './view/device';
 import { Field } from './view/Field';
 import { Home } from './view/Home';
 import { Hud, Tools } from './view/Hud';
-import { alpha, Button, group, loadArt, Pen, picture, setSharp } from './view/kit';
+import { alpha, artReady, Button, group, loadArt, onArt, Pen, picture, setSharp } from './view/kit';
 import { levelLayout, type LevelLayout } from './view/layout';
+import { Loading } from './view/Loading';
 import { LIGHT, Pause, Pick, Verdict } from './view/Panels';
+import { Check, Settings } from './view/Settings';
 import { Sky } from './view/Sky';
 import { Clouds, stageOf, Toast, type Stage } from './view/stage';
 import { currentLevel, WorldMap } from './view/WorldMap';
@@ -31,12 +38,17 @@ type Phase = 'loading' | 'title' | 'map' | 'brief' | 'playing' | 'picking' | 'pa
 /** 卡片出現後多久才能選（秒）。滑鼠和觸控較久，因為玩家通常正按著開火 */
 const ARM_KEY = 0.25;
 const ARM_POINTER = 0.5;
-const NOT_HERE = '試做版沒有這個';
 const hash = typeof location === 'undefined' ? '' : location.hash ?? '';
 const flag = (name: string): number | null => {
   const m = new RegExp(`${name}=(\\d+)`).exec(hash);
   return m ? Number(m[1]) : null;
 };
+const prefs = loadPrefs();
+setLang(prefs.lang);
+/** 載入畫面要用的圖最先讀 */
+const art = (): Promise<void> => loadArt([...LANGS[prefs.lang].logo, 'hull']);
+// 引擎準備好就開始讀圖，和 Cocos 的標誌同時進行，不用等它播完
+game.onPostProjectInitDelegate.add(() => void art().catch(() => {}));
 
 /** 唯一掛在場景上的元件：讀素材、主迴圈、換畫面。規則在 sim/，聲音在 sound/，畫面在 view/ */
 @ccclass('Main')
@@ -52,8 +64,9 @@ export class Main extends Component {
   private result: { r: LevelResult; fresh: boolean[]; lit: number } | null = null;
 
   private controls!: Controls;
-  private settings = newSettings();
-  private sound = new Sound(this.settings);
+  private settings = { ...newSettings(), music: prefs.music, sfx: prefs.sfx };
+  /** 聲音出錯只會記下來，不會讓遊戲或按鈕跟著停住 */
+  private sound = guard(new Sound(this.settings), 'sound');
   private haptics = new Haptics(true);
   private before: { music: boolean; sfx: boolean } | null = null;
 
@@ -77,6 +90,8 @@ export class Main extends Component {
   private pause: Pause | null = null;
   private pick: Pick | null = null;
   private verdict: Verdict | null = null;
+  private prefs: Settings | null = null;
+  private check: Check | null = null;
 
   private acc = 0;
   private time = 0;
@@ -85,7 +100,23 @@ export class Main extends Component {
   private log: number[][] | null = null;
 
   start(): void {
-    void loadArt().then(() => this.build());
+    if (artReady()) return this.build();
+    const { w, h } = this.fit();
+    const page = new Loading(this.node, w, h);
+    onArt((k) => {
+      page.pieces();
+      page.set(k);
+    });
+    // 網路不穩時多試幾次
+    const go = (left: number): Promise<void> => art().catch((e) => {
+      if (!left) throw e;
+      return new Promise<void>((next) => setTimeout(next, 800)).then(() => go(left - 1));
+    });
+    void go(5).then(() => {
+      onArt(() => {});
+      this.build();
+      page.root.destroy();
+    });
   }
 
   private build(): void {
@@ -136,13 +167,17 @@ export class Main extends Component {
   // ---------- 版面 ----------
 
   /** 畫面單位等於 CSS 像素，版面計算才能和網頁版共用 */
-  private measure(): void {
+  private fit(): { w: number; h: number } {
     const dpr = screen.devicePixelRatio;
     const { width, height } = screen.windowSize;
     const w = width / dpr;
     const h = height / dpr;
     setSharp(dpr);
     view.setDesignResolutionSize(w, h, ResolutionPolicy.EXACT_FIT);
+    return { w, h };
+  }
+  private measure(): void {
+    const { w, h } = this.fit();
     this.room = roomOf(w, h);
     this.stage = stageOf(w, h, this.room, this.controls.touch);
     this.top.setPosition(-w / 2, h / 2);
@@ -164,11 +199,8 @@ export class Main extends Component {
   private layout(): void {
     const { w, h } = this.stage;
     if (this.demo || !this.at) {
-      const { page: e } = this.room;
-      const ww = Math.max(80, w - e.left - e.right - 16);
-      const hh = Math.max(80, h - e.bottom - 16);
-      const scale = Math.min(Math.max(0.72, Math.sqrt((ww * hh) / 920000)), Math.min(ww, hh) / 380);
-      this.place = { x: e.left + 8, y: 8, scale, flip: false, w: ww / scale, h: hh / scale };
+      const scale = Math.min(Math.max(0.72, Math.sqrt((w * h) / 920000)), Math.min(w, h) / 380);
+      this.place = { x: 0, y: 0, scale, flip: false, w: w / scale, h: h / scale };
     } else {
       const { field, scale, flip } = this.at;
       this.place = { x: field.x, y: field.y, scale, flip, w: this.level.w, h: this.level.h };
@@ -179,6 +211,13 @@ export class Main extends Component {
   private resize(): void {
     this.measure();
     this.toast.clear();
+    const [prefs, check] = [this.prefs !== null, this.check !== null];
+    this.redraw();
+    if (prefs) this.showPrefs(true);
+    if (check) this.showCheck();
+  }
+  /** 照現在的畫面大小和語言，把目前這一頁重做一次 */
+  private redraw(): void {
     const { phase } = this;
     if (phase === 'title') return this.showTitle();
     if (phase === 'map') return this.showMap(this.level, null);
@@ -221,8 +260,8 @@ export class Main extends Component {
   }
   /** 收掉所有疊在上面的畫面 */
   private clear(): void {
-    for (const p of [this.home, this.map, this.brief, this.pause, this.pick, this.verdict]) p?.root.destroy();
-    this.home = this.map = this.brief = this.pause = this.pick = this.verdict = null;
+    for (const p of [this.home, this.map, this.brief, this.pause, this.pick, this.verdict, this.prefs, this.check]) p?.root.destroy();
+    this.home = this.map = this.brief = this.pause = this.pick = this.verdict = this.prefs = this.check = null;
     this.toast.clear();
   }
   /** 按鈕的動作：先做事，再出聲；back 是往回走的聲音 */
@@ -235,7 +274,7 @@ export class Main extends Component {
     };
   }
   private no = (): void => {
-    this.toast.say(NOT_HERE, this.stage);
+    this.toast.say(t().trial.none, this.stage);
     this.sound.unlock();
     this.sound.back();
   };
@@ -246,7 +285,7 @@ export class Main extends Component {
     this.at = null;
     this.hud?.root.destroy();
     this.hud = null;
-    this.home = new Home(this.pages, this.stage, `第 ${now.no} 關　${now.name}`, { map: this.act(() => this.openMap()), none: this.no });
+    this.home = new Home(this.pages, this.stage, titleOf(now), { map: this.act(() => this.openMap()), none: this.no, settings: this.act(() => this.showPrefs()) });
     this.demo = null;
     this.layout();
     const { x, y, scale, w, h } = this.place;
@@ -267,7 +306,7 @@ export class Main extends Component {
       level: (l) => this.act(() => this.openBrief(l))(),
       locked: (no) => {
         const l = LEVELS[no - 1];
-        this.toast.say(l ? unlockText(this.progress, l) : `試做版只有第 1、2 關`, this.stage);
+        this.toast.say(l ? unlockOf(this.progress, l) : t().trial.levels, this.stage);
         this.sound.unlock();
         this.sound.back();
       },
@@ -342,9 +381,8 @@ export class Main extends Component {
     this.controls.release();
     const { touch } = this.controls;
     // 還沒上手的人多一行操作
-    const how = this.games >= 3 ? ''
-      : l.heavy ? (touch ? '被包圍時：按住重擊鈕再放開' : '被包圍時：按住右鍵再放開')
-        : touch ? '按住螢幕拖曳就會開火' : '按住左鍵開火';
+    const say = t().play;
+    const how = this.games >= 3 ? '' : l.heavy ? (touch ? say.howHeavyTouch : say.howHeavyMouse) : touch ? say.howTouch : say.howMouse;
     this.hud!.say(this.stage, l, how, how ? 3.4 : 2.6);
     this.setPhase('playing');
     this.sound.unlock();
@@ -362,7 +400,7 @@ export class Main extends Component {
   private showPause(): void {
     this.pause?.root.destroy();
     this.pause = new Pause(this.pages, this.stage, this.world.upgrades, {
-      resume: () => this.resumeGame(), again: () => this.startLevel(this.level), none: this.no, leave: () => this.leave(),
+      resume: () => this.resumeGame(), again: () => this.startLevel(this.level), settings: this.act(() => this.showPrefs()), leave: () => this.leave(),
     });
   }
   private resumeGame(): void {
@@ -445,12 +483,79 @@ export class Main extends Component {
       v.lit++;
     }
   }
-  private mute(): void {
-    this.before = toggleMute(this.settings, this.before);
+  // ---------- 設定 ----------
+
+  /** 蓋在首頁或暫停上面的一整頁。下面那頁先收起來，不然還點得到 */
+  private showPrefs(still = false): void {
+    this.toast.clear();
+    this.prefs?.root.destroy();
+    this.under(false);
+    this.prefs = new Settings(this.pages, this.stage, this.settings, still, {
+      lang: (l) => this.act(() => this.speak(l))(),
+      flip: (k) => {
+        this.settings[k] = !this.settings[k];
+        this.before = null;
+        this.soundChanged();
+        this.showPrefs(true);
+      },
+      done: this.act(() => this.closePrefs(), true),
+      check: () => this.showCheck(),
+    });
+  }
+  private closePrefs(): void {
+    this.prefs?.root.destroy();
+    this.prefs = null;
+    this.under(true);
+  }
+  private under(on: boolean): void {
+    for (const p of [this.home, this.pause]) if (p) p.root.active = on;
+    this.tools.root.active = on;
+  }
+  /** 換語言：目前的畫面整個用新的語言重做，不用重開 */
+  private speak(l: Lang): void {
+    if (l === lang()) return;
+    setLang(l);
+    this.save();
+    this.field.relabel();
+    this.redraw();
+    this.showPrefs(true);
+  }
+  /** 找問題用：列出平台和聲音的狀態讓人截圖 */
+  private showCheck(): void {
+    this.check?.root.destroy();
+    if (this.prefs) this.prefs.root.active = false;
+    const { w, h, room } = this.stage;
+    const c = room.capsule;
+    const size = `${Math.round(w)}x${Math.round(h)}@${screen.devicePixelRatio} capsule=${c ? `${Math.round(c.x)},${Math.round(c.y)},${Math.round(c.w)},${Math.round(c.h)}` : '-'}`;
+    this.check = new Check(this.pages, this.stage, () => facts(this.sound, size), {
+      beep: () => {
+        this.sound.unlock();
+        this.sound.levelUp();
+      },
+      swap: () => {
+        if (this.sound.music instanceof Tape) this.sound.music.other();
+        else this.sound.rebuild();
+      },
+      close: this.act(() => {
+        this.check?.root.destroy();
+        this.check = null;
+        if (this.prefs) this.prefs.root.active = true;
+      }, true),
+    });
+  }
+  private save(): void {
+    savePrefs({ lang: lang(), music: this.settings.music, sfx: this.settings.sfx });
+  }
+  private soundChanged(): void {
+    this.save();
     this.sound.configure(this.settings);
-    this.tools.place(this.stage, this.hud ? this.at : null, this.phase === 'playing', isMuted(this.settings));
     this.sound.unlock();
     this.sound.ui();
+  }
+  private mute(): void {
+    this.before = toggleMute(this.settings, this.before);
+    this.soundChanged();
+    this.tools.place(this.stage, this.hud ? this.at : null, this.phase === 'playing', isMuted(this.settings));
   }
 
   // ---------- 主迴圈 ----------
@@ -480,8 +585,10 @@ export class Main extends Component {
     if (this.toneIn > 0 && --this.toneIn === 0 && this.sound.prepare()) this.toneIn = 2;
     this.map?.update(this.time);
     this.brief?.update(this.time);
+    this.prefs?.update(this.time);
+    this.check?.update(this.time, dt);
     // 被整頁介面蓋住時不用算下面的
-    const covered = phase === 'map' || (phase === 'brief' && this.phaseT > 0.4);
+    const covered = this.prefs !== null || phase === 'map' || (phase === 'brief' && this.phaseT > 0.4);
     this.sky.root.active = this.field.root.active = !covered;
     if (covered) return;
     if (phase === 'paused' && this.phaseT > 0.1) return;
@@ -559,6 +666,10 @@ export class Main extends Component {
   private key(e: EventKeyboard): void {
     const { phase, phaseT } = this;
     if (this.clouds.busy) return;
+    if (this.prefs) {
+      if (e.keyCode === KeyCode.ESCAPE && !this.check) this.act(() => this.closePrefs(), true)();
+      return;
+    }
     switch (e.keyCode) {
       case KeyCode.SPACE:
       case KeyCode.ENTER:
@@ -612,6 +723,8 @@ export class Main extends Component {
         get haptics() { return self.haptics; },
         get progress() { return self.progress; },
         get field() { return self.field; },
+        get lang() { return lang(); },
+        get words() { return LANGS; },
         /** 重擊鈕畫的是不是「好了」；沒有這顆鈕時是 null */
         get lit() { return self.hud && self.at?.heavy ? self.hud.lit : null; },
         get wiping() { return self.sky.wiping; },

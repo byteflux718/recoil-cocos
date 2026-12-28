@@ -1,7 +1,7 @@
 import { Node, UIOpacity } from 'cc';
-import { LEVELS, starText, type LevelRecord, type LevelResult } from '../sim/campaign';
+import { LEVELS, type LevelRecord, type LevelResult } from '../sim/campaign';
 import { MAX_LEVEL, isUpgrade, type CardId, type UpgradeId, type Upgrades } from '../sim/upgrades';
-import { CARDS } from './cards';
+import { endOf, hintOf, starOf, t, titleOf } from '../lang/index';
 import { alpha, Button, C, column, enter, gap, ghost, group, type Item, paint, panel, picture, primary, row, second, Still, stretch, tween, Tween, Words } from './kit';
 import { clampMin, dim, toss, type Stage } from './stage';
 
@@ -12,9 +12,9 @@ function stack(s: Stage, items: readonly Item[], space: number): void {
   all.at(page.left + (s.w - page.left - page.right - all.w) / 2, page.top + Math.max(4, (s.h - page.top - page.bottom - all.h) / 2));
 }
 const title = (value: string, size: number, parent: Node, tint: string, turn: number, line: number, lh?: number): Words => {
-  const t = new Words(value, size, parent, { tint, line, lh });
-  t.node.angle = turn;
-  return t;
+  const w = new Words(value, size, parent, { tint, line, lh });
+  w.node.angle = turn;
+  return w;
 };
 /** 目前擁有的強化：圖示加等級 */
 function chips(u: Upgrades, parent: Node): Item {
@@ -30,20 +30,21 @@ function chips(u: Upgrades, parent: Node): Item {
 
 export class Pause {
   readonly root: Node;
-  constructor(parent: Node, s: Stage, u: Upgrades, tap: { resume(): void; again(): void; none(): void; leave(): void }) {
+  constructor(parent: Node, s: Stage, u: Upgrades, tap: { resume(): void; again(): void; settings(): void; leave(): void }) {
     this.root = group('paused', parent);
     dim(this.root, s, 0.88);
     const body = group('body', this.root);
     const { flat } = s;
+    const say = t().pause;
     const low = flat && s.h <= 350;
-    const h2 = title('暫停', low ? 30 : 50, body, C.pop, 3, 5);
+    const h2 = title(say.title, low ? 30 : 50, body, C.pop, 3, 5);
     const have = chips(u, body);
     const [sw, sh, fs] = [190, flat ? 44 : 52, flat ? 17 : 18];
     const list: Item[] = [
-      primary('繼續', body, tap.resume, low ? 52 : flat ? 61 : 70), second('重新開始', body, tap.again, fs, sw, sh), second('設定', body, tap.none, fs, sw, sh),
-      ghost('回地圖', body, tap.leave, flat ? 18 : 24, flat ? 9 : 12, flat ? 44 : 0),
+      primary('resume', say.resume, body, tap.resume, low ? 52 : flat ? 61 : 70), second('again', say.again, body, tap.again, fs, sw, sh), second('settings', say.settings, body, tap.settings, fs, sw, sh),
+      ghost('map', say.map, body, tap.leave, flat ? 18 : 24, flat ? 9 : 12, flat ? 44 : 0),
     ];
-    if (!s.touch) list.push(new Words('Esc 繼續，R 重新開始，M 靜音', 15, body, { tint: C.dim }));
+    if (!s.touch) list.push(new Words(say.keys, 15, body, { tint: C.dim }));
     const head = low ? h2 : { ...column([h2, gap(1, 14)], 0) };
     stack(s, [head, ...(have.w > 0 ? [have] : []), ...list], low ? 5 : flat ? 7 : 14);
     enter(h2.node, 0, { k: 1.7, t: 0.26 });
@@ -61,8 +62,9 @@ export class Pick {
     const body = group('body', this.root);
     const { narrow, flat, w } = s;
     const short = narrow && s.h <= 620;
-    const rest = `選一張強化${more ? `（還有 ${more} 張）` : ''}`;
-    const up = title(`升到 ${level} 級！`, short ? 30 : flat ? 28 : 40, body, C.shard, 2, flat ? 4 : 5, 1.2);
+    const say = t().pick;
+    const rest = `${say.tell}${more ? say.more(more) : ''}`;
+    const up = title(say.up(level), short ? 30 : flat ? 28 : 40, body, C.shard, 2, flat ? 4 : 5, 1.2);
     const tell = new Words(rest, short ? 20 : 26, body);
     const head = flat ? row([up, tell], 8) : column([up, tell], 0);
     const total = narrow ? w - (short ? 24 : 40) : Math.min(flat ? w - s.room.page.left - s.room.page.right - 48 : 900, w - 40);
@@ -73,7 +75,7 @@ export class Pick {
     const deck = narrow ? column(make.map((c) => c.b), space) : row(make.map((c) => { c.b.size(cw, ch); c.lay(ch); return c.b; }), space);
     if (narrow) for (const c of make) c.lay(c.h);
     const items: Item[] = [head, deck];
-    if (!s.touch) items.push(new Words('點選，或按 1、2、3', 15, body, { tint: C.dim }));
+    if (!s.touch) items.push(new Words(say.keys, 15, body, { tint: C.dim }));
     stack(s, items, short ? 10 : flat ? 14 : 22);
     enter(up.node, 0, { k: 2, t: 0.3 });
     // 三張卡像發牌一樣飛進來；0.5 秒內還不能選
@@ -90,15 +92,15 @@ export class Pick {
   }
   private card(parent: Node, id: CardId, i: number, have: Upgrades, w: number, s: Stage, short: boolean, tap: (i: number) => void): { b: Button; h: number; lay(h: number): void } {
     const { narrow, flat } = s;
-    const c = CARDS[id];
-    const b = new Button(`卡${i + 1}`, parent, 'card', w, 100, () => tap(i));
+    const c = t().cards[id];
+    const b = new Button(`card${i + 1}`, parent, 'card', w, 100, () => tap(i));
     const size = short ? 54 : narrow ? 66 : flat ? 56 : 76;
     const icon = picture(`icon-${id}`, b.face);
     icon.setScale(size / 76, size / 76, 1);
     const box = new Still(icon, size - (narrow ? 8 : 12), size - 12);
     const px = short ? 10 : narrow ? 14 : flat ? 8 : 16;
     const max = (narrow ? w - px * 2 - box.w - (short ? 12 : 18) : w - px * 2) - 8;
-    const lv = isUpgrade(id) && have[id] > 0 ? [new Words(`第 ${have[id] + 1} 級`, 15, b.face, { tint: C.shard })] : [];
+    const lv = isUpgrade(id) && have[id] > 0 ? [new Words(t().pick.level(have[id] + 1), 15, b.face, { tint: C.shard })] : [];
     const name = row([new Words(c.name, short ? 20 : 23, b.face), ...lv], 8);
     const g = new Words(c.gain, short ? 15 : 17, b.face, { max, lh: short ? 1.3 : 1.4 });
     const d = new Words(c.cost, short ? 15 : 16, b.face, { max, lh: short ? 1.3 : 1.4, tint: '#ffc9b0' });
@@ -138,7 +140,7 @@ export class Pick {
 
 /** 三顆星一顆一顆亮起來的時間 */
 export const LIGHT = [0.45, 0.9, 1.35];
-export const seconds = (t: number): string => (t < 60 ? `${t.toFixed(1)} 秒` : `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`);
+export const seconds = (n: number): string => (n < 60 ? t().verdict.seconds(n.toFixed(1)) : `${Math.floor(n / 60)}:${String(Math.floor(n % 60)).padStart(2, '0')}`);
 
 export class Verdict {
   readonly root: Node;
@@ -152,11 +154,12 @@ export class Verdict {
     dim(this.root, s, 0.88);
     const body = group('body', this.root);
     const { narrow, flat, w, h } = s;
+    const say = t().verdict;
     const l = LEVELS.find((q) => q.id === r.level)!;
     const small = flat ? 16 : 19;
-    const name = new Words(`第 ${l.no} 關　${l.name}`, small, body);
+    const name = new Words(titleOf(l), small, body);
     const big = flat ? 46 : clampMin(56, Math.min(w, h) * 0.13, 92);
-    const head = title(r.win ? '過關！' : '沒過關', big, body, r.win ? C.pop : C.dim, 3, flat ? 5 : 7, 1.1);
+    const head = title(r.win ? say.win : say.lose, big, body, r.win ? C.pop : C.dim, 3, flat ? 5 : 7, 1.1);
 
     // 三顆大星星，中間那顆高一點
     const [lw, bw, bh, lift, fs, space] = w <= 350 ? [92, 78, 74, 14, 15, 0] : narrow ? [112, 92, 88, 14, 16, 4] : flat ? (r.win ? [150, 78, 74, 6, 15, 12] : [150, 62, 59, 6, 15, 12]) : [132, 104, 100, 14, 16, 12];
@@ -177,9 +180,9 @@ export class Verdict {
       const on = picture('star-big-on', spot);
       on.setScale(k, k, 1);
       on.active = false;
-      const why = new Words(starText(c, r.ship), fs, list, { max: lw, lh: 1.3 });
+      const why = new Words(starOf(c, r.ship), fs, list, { max: lw, lh: 1.3 });
       why.at(x - why.w / 2, top + bh + under);
-      const note = fresh[i] ? '新拿到' : had ? '之前拿過' : '';
+      const note = fresh[i] ? say.fresh : had ? say.had : '';
       const em = note ? new Words(note, 15, list, { tint: had ? C.dim : C.shard, lh: 1.3 }) : null;
       em?.at(x - em.w / 2, top + bh + under * 2 + why.h);
       if (em && !had) alpha(em.node, 0);
@@ -191,15 +194,15 @@ export class Verdict {
     const box: Item = { w: wide, h: high, at: (x, y) => list.setPosition(x + wide / 2, -(y + 4)) };
 
     const best = rec.bestTime;
-    const time = new Words(r.win ? `花了 ${seconds(r.time)}${best !== null && best < r.time ? `，最快 ${seconds(best)}` : '，目前最快'}` : l.hint, flat ? 16 : 18, body, { max: w - 40 });
-    const main = primary(!r.win ? '再試一次' : next ? '下一關' : '回地圖', body, tap.main, flat ? 61 : 70);
+    const time = new Words(r.win ? `${say.time(seconds(r.time))}${best !== null && best < r.time ? say.best(seconds(best)) : say.first}` : hintOf(l), flat ? 16 : 18, body, { max: w - 40 });
+    const main = primary('main', !r.win ? say.retry : next ? say.next : say.map, body, tap.main, flat ? 61 : 70);
     const [bs, bf] = flat ? [44, 17] : [52, 18];
-    const again = r.win ? [second('再玩一次', body, tap.again, bf, flat ? 102 : 118, bs)] : [];
-    const map = r.win && !next ? [] : [second('回地圖', body, tap.map, bf, flat ? 85 : 100, bs)];
+    const again = r.win ? [second('again', say.again, body, tap.again, bf, flat ? 102 : 118, bs)] : [];
+    const map = r.win && !next ? [] : [second('map', say.map, body, tap.map, bf, flat ? 85 : 100, bs)];
     const items: Item[] = [name, head];
-    if (!r.win) items.push(new Words(r.text, flat ? 16 : 21, body));
+    if (!r.win) items.push(new Words(endOf(r), flat ? 16 : 21, body));
     items.push(box, time, column([gap(1, 6), main], 0), row([...again, ...map], 12));
-    if (!s.touch) items.push(new Words(r.win ? '空白鍵繼續，R 再玩一次，Esc 回地圖' : '空白鍵或 R 馬上重來，Esc 回地圖', 15, body, { tint: C.dim }));
+    if (!s.touch) items.push(new Words(r.win ? say.keysWin : say.keysLose, 15, body, { tint: C.dim }));
     stack(s, items, flat ? (r.win ? 5 : 3) : 12);
 
     // 進場：標題摔下來，按鈕彈上來。按鈕馬上就能按

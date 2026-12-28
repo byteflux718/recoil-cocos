@@ -1,18 +1,48 @@
 import { Color, Graphics, Label, Layers, Node, resources, Sprite, SpriteFrame, Tween, tween, UIOpacity, UITransform, v3, Vec3 } from 'cc';
+import { LANGS, lang } from '../lang/index';
 import { ART, type ArtName } from './art';
 
 /** 建立節點的小工具。Cocos 的 y 軸朝上，遊戲規則的 y 軸朝下，換算都集中在這裡 */
 const frames = new Map<string, SpriteFrame>();
-export const loadArt = (): Promise<void> =>
-  new Promise((done, fail) => resources.loadDir('art', SpriteFrame, (err, list) => {
-    if (err) return fail(err);
-    for (const f of list) frames.set(f.name, f);
-    done();
-  }));
+let art: Promise<void> | null = null;
+let ready = false;
+let seen = 0;
+let tell: (k: number) => void = () => {};
+/** 圖片都好了沒 */
+export const artReady = (): boolean => ready;
+/** 進度有變、或載入畫面要用的圖好了，就呼叫 f */
+export const onArt = (f: (k: number) => void): void => {
+  tell = f;
+  f(seen);
+};
+/** 讀全部的圖。叫幾次都只讀一次；失敗了下次再叫會重讀。first 是要先讀的，載入畫面馬上就要用 */
+export function loadArt(first: readonly ArtName[]): Promise<void> {
+  if (art) return art;
+  const load = new Promise<void>((done, fail) => {
+    resources.load(first.map((n) => `art/${n}/spriteFrame`), SpriteFrame, (_, list) => {
+      // 這幾張失敗沒關係，下面會再讀一次
+      for (const f of list ?? []) if (f) frames.set(f.name, f);
+      tell(seen);
+    });
+    resources.loadDir('art', SpriteFrame, (n, all) => {
+      // 讀到一半總數會變多，進度只往前走
+      seen = Math.max(seen, n / Math.max(1, all));
+      tell(seen);
+    }, (err, list) => {
+      if (err) return fail(err);
+      for (const f of list) frames.set(f.name, f);
+      ready = true;
+      done();
+    });
+  });
+  art = load;
+  load.catch(() => (art = null));
+  return load;
+}
 export const has = (name: string): name is ArtName => frames.has(name);
 export function frameOf(name: ArtName): SpriteFrame {
   const f = frames.get(name);
-  if (!f) throw new Error(`沒有素材 ${name}`);
+  if (!f) throw new Error(`no art: ${name}`);
   return f;
 }
 
@@ -196,7 +226,8 @@ export class Pen {
 /** 能排進版面的東西：知道自己多大，可以放到指定的左上角 */
 export interface Item { w: number; h: number; at(x: number, y: number): void }
 
-const FONT = '"PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", "Microsoft JhengHei", system-ui, sans-serif';
+/** 同一個字在繁體和簡體字型裡寫法不同，所以跟著語言換 */
+const font = (): string => `${LANGS[lang()].fonts}, system-ui, sans-serif`;
 /** 先用幾倍大小畫再縮小，高解析度螢幕才清楚 */
 let sharp = 2;
 /** 一個實際的像素是幾個畫面單位 */
@@ -210,7 +241,7 @@ export function text(value: string, size: number, parent: Node, o: Style = {}): 
   const n = group('text', parent);
   const l = n.addComponent(Label);
   l.useSystemFont = true;
-  l.fontFamily = FONT;
+  l.fontFamily = font();
   l.fontSize = size * sharp;
   l.lineHeight = size * sharp * 1.4;
   l.isBold = true;
@@ -373,18 +404,24 @@ export class Button implements Item {
 /** 字距拉開的字：Cocos 的系統字型不能設字距，所以一個字一個節點 */
 export const spaced = (value: string, size: number, space: number, parent: Node, o: Style = {}): Item =>
   row(Array.from(value).map((c) => new Words(c, size, parent, o)), size * space);
-export function primary(name: string, parent: Node, tap: () => void, h = 70, w = 220): Button {
-  const b = new Button(name, parent, 'btn-gold', w, h, tap);
-  return b.put(spaced(name, 23, 0.06, b.face, { tint: C.out, line: 0 }), 2);
+/** 按鈕的 id 是給自動測試找的，不會顯示，和語言無關；label 才是畫面上的字 */
+export function primary(id: string, label: string, parent: Node, tap: () => void, h = 70, w = 220): Button {
+  const b = new Button(id, parent, 'btn-gold', w, h, tap);
+  return b.put(spaced(label, 23, 0.06, b.face, { tint: C.out, line: 0 }), 2);
 }
-export function second(name: string, parent: Node, tap: () => void, size: number, w: number, h: number): Button {
-  const b = new Button(name, parent, 'btn', w, h, tap);
-  return b.put(new Words(name, size, b.face), 2);
+export function second(id: string, label: string, parent: Node, tap: () => void, size: number, w: number, h: number): Button {
+  const b = new Button(id, parent, 'btn', w, h, tap);
+  // 有的語言字比較多，放不下就縮小一點
+  const room = w - 18;
+  const words = new Words(label, size, b.face);
+  if (words.w <= room) return b.put(words, 2);
+  words.node.destroy();
+  return b.put(new Words(label, (size * room) / words.w, b.face), 2);
 }
 /** 只有字的按鈕 */
-export function ghost(name: string, parent: Node, tap: () => void, px = 24, py = 12, h = 0): Button {
-  const b = new Button(name, parent, null, 1, 1, tap);
-  const words = new Words(name, 17, b.face);
+export function ghost(id: string, label: string, parent: Node, tap: () => void, px = 24, py = 12, h = 0): Button {
+  const b = new Button(id, parent, null, 1, 1, tap);
+  const words = new Words(label, 17, b.face);
   b.size(words.w + px * 2, Math.max(h, words.h + py * 2));
   return b.put(words);
 }

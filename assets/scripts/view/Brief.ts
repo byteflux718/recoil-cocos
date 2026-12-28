@@ -1,12 +1,10 @@
 import { Node, UITransform } from 'cc';
-import { goalText, starText, type CampaignProgress } from '../sim/campaign';
+import { goalOf, hintOf, nameOf, starOf, t } from '../lang/index';
+import type { CampaignProgress } from '../sim/campaign';
 import type { Level } from '../sim/levels';
 import { Button, C, enter, ghost, group, panel, picture, primary, stretch, Words } from './kit';
 import { Night } from './Sky';
 import type { Stage } from './stage';
-
-const KIND: Record<Level['kind'], string> = { lesson: '教學', action: '動作', puzzle: '解謎', boss: '頭目' };
-const HOW = '平穩加速，放手就慢慢停';
 
 /** 關卡開始前的說明。三種版面的位置照 style.css 的 #brief */
 export class Brief {
@@ -23,19 +21,20 @@ export class Brief {
     const body = group('body', this.root);
     const tall = h > w;
     const had = p[l.id]?.stars;
+    const say = t().brief;
 
-    const kicker = new Words(`第 ${l.no} 關・${KIND[l.kind]}`, flat ? 16 : 17, body, { tint: C.dim });
-    const title = new Words(l.name, narrow ? 38 : flat ? (w <= 700 ? 23 : 28) : 44, body, { tint: C.pop, line: flat ? 4 : 5 });
+    const kicker = new Words(say.kicker(l.no, t().level.kind[l.kind]), flat ? 16 : 17, body, { tint: C.dim });
+    const title = new Words(nameOf(l), narrow ? 38 : flat ? (w <= 700 ? 23 : 28) : 44, body, { tint: C.pop, line: flat ? 4 : 5 });
     const goalSize = narrow ? Math.min(19, w * 0.049) : flat ? 18 : 22;
     const tag = group('tag', body);
     stretch(panel('tag', tag, 15), 56, 36);
-    const tagText = new Words('目標', 16, tag);
+    const tagText = new Words(say.goal, 16, tag);
     tagText.at(-tagText.w / 2, -tagText.h / 2 - 1);
-    const goal = new Words(goalText(l), goalSize, body);
+    const goal = new Words(goalOf(l), goalSize, body);
     const rightW = narrow ? w - 40 - 138 : 400;
     const hintSize = narrow ? Math.min(17, w * 0.042) : flat ? 16 : 17;
-    const hint = new Words(l.hint, hintSize, body, { max: rightW, lh: 1.4, left: true });
-    const notes = [l.heavy ? '' : '不能用重擊', l.upgrades ? '撿碎片可以升級' : ''].filter(Boolean).join('　');
+    const hint = new Words(hintOf(l), hintSize, body, { max: rightW, lh: 1.4, left: true });
+    const notes = [l.heavy ? '' : say.noHeavy, l.upgrades ? say.canUpgrade : ''].filter(Boolean).join('　');
     const note = new Words(notes, flat ? 15 : 16, body, { tint: C.pop });
 
     // 三顆星的條件
@@ -53,38 +52,38 @@ export class Brief {
         n.setScale(star / 27, star / 27, 1);
         // 窄的手機放不下就把字縮小一點
         const room = width - x - star - 9 - 16;
-        const line = starText(c, 'comet');
+        const line = starOf(c, 'comet');
         const need = new Words(line, fs, stars);
-        const t = need.w <= room ? need : (need.node.destroy(), new Words(line, (fs * room) / need.w, stars));
-        t.at(x + star + 9, y - t.h / 2);
+        const fit = need.w <= room ? need : (need.node.destroy(), new Words(line, (fs * room) / need.w, stars));
+        fit.at(x + star + 9, y - fit.h / 2);
         enter(n, 0.22 + i * 0.07, { k: 0.2, t: 0.3 });
       });
     };
     const map = picture(`${l.no === 1 ? 'map' : 'map2'}-${tall ? 'tall' : 'wide'}`, body);
     const mapAt = (x: number, y: number, mw: number, mh: number) => {
-      const t = map.getComponent(UITransform)!;
-      const k = Math.min(mw / t.width, mh / t.height);
+      const size = map.getComponent(UITransform)!;
+      const k = Math.min(mw / size.width, mh / size.height);
       map.setPosition(x + mw / 2, -(y + mh / 2));
       map.setScale(k, k, 1);
       enter(map, 0.08, { k: 0.86, t: 0.34 });
     };
-    const how = new Words(HOW, flat ? 15 : 16, body);
+    const how = new Words(say.how, flat ? 15 : 16, body);
     /** 四艘船；只有彗星能選，其他是剪影 */
     const ships = (cx: number, y: number, pw: number, ph: number, gap: number, hull: number, hullY: number, textY: number) => {
       const x0 = cx - (pw * 4 + gap * 3) / 2;
-      ['彗星', '？', '？', '？'].forEach((name, i) => {
-        const b = new Button(i ? `鎖住的船${i}` : '彗星', body, i ? 'pick-off' : 'pick-on', pw, ph, i ? tap.none : () => {});
+      [say.comet, say.unknown, say.unknown, say.unknown].forEach((name, i) => {
+        const b = new Button(i ? `locked${i}` : 'comet', body, i ? 'pick-off' : 'pick-on', pw, ph, i ? tap.none : () => {});
         const n = picture(i ? `hull-x${i as 1 | 2 | 3}` : 'hull', b.face);
         n.setScale(hull, hull, 1);
         n.setPosition(0, ph / 2 - hullY);
-        const t = new Words(name, flat ? 15 : 16, b.face, { tint: i ? C.dim : C.ink });
-        t.at(-t.w / 2, textY - ph / 2 - t.h / 2);
+        const label = new Words(name, flat ? 15 : 16, b.face, { tint: i ? C.dim : C.ink });
+        label.at(-label.w / 2, textY - ph / 2 - label.h / 2);
         b.at(x0 + i * (pw + gap), y);
       });
       how.at(cx - how.w / 2, y + ph + (flat ? 4 : 8));
     };
-    const go = primary('出發', body, tap.go, flat ? 61 : 70, 220);
-    const back = ghost('回地圖', body, tap.back, flat ? 18 : 24, flat ? 9 : 12, flat ? 44 : 0);
+    const go = primary('go', say.go, body, tap.go, flat ? 61 : 70, 220);
+    const back = ghost('back', say.back, body, tap.back, flat ? 18 : 24, flat ? 9 : 12, flat ? 44 : 0);
 
     let total: number;
     if (narrow) {

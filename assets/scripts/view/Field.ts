@@ -1,4 +1,5 @@
 import { Label, Mask, Node, Sprite } from 'cc';
+import { popupOf, t } from '../lang/index';
 import { Effects } from '../fx/effects';
 import type { G } from '../fx/jelly';
 import { boing, squash } from '../fx/jelly';
@@ -165,7 +166,7 @@ export class Field {
   private wordLayer: Node;
   private guide: Node;
   private arrow: Pen;
-  private labels: [Label, Label];
+  private labels!: [Label, Label];
   private cross: Pen;
   private dot: Node;
 
@@ -222,7 +223,7 @@ export class Field {
     this.wordLayer = over('words');
     this.guide = over('guide');
     this.arrow = new Pen(this.guide, 'arrow');
-    this.labels = [text('船飛這邊', 18, this.guide, { tint: C.shard, line: 3 }), text('子彈打這邊', 18, this.guide, { tint: '#4fd9ff', line: 3 })];
+    this.relabel();
     this.cross = new Pen(root, 'cross');
     this.dot = picture('dot', this.cross.node);
     this.dot.setScale(0.3, 0.3, 1);
@@ -246,9 +247,19 @@ export class Field {
     stretch(this.frame, w + 9, h + 9);
     this.stir = 1;
   }
+  /** 語言換了：首頁兩個標示的字要跟著換。字型也不同，所以整個重做 */
+  relabel(): void {
+    for (const l of this.labels ?? []) l.node.destroy();
+    this.labels = [text(t().home.shipSide, 18, this.guide, { tint: C.shard, line: 3 }), text(t().home.shotSide, 18, this.guide, { tint: '#4fd9ff', line: 3 })];
+    for (const l of this.words) l.node.destroy();
+    this.words = [];
+  }
   /** 換場地。首頁的示範沒有關卡 */
   reset(w: number, h: number, level: Level | null): void {
     this.fx.reset(w, h);
+    // 黃框和外面壓暗的部分是關卡的界線，首頁的示範鋪滿整個畫面，沒有界線
+    this.frame.active = level !== null;
+    for (const n of this.shades) n.active = level !== null;
     const exit = level?.goal.kind === 'exit';
     // 牆的素材只有第 1 關的
     for (const n of this.walls) n.active = !!level?.blocks.length;
@@ -636,7 +647,7 @@ export class Field {
       const l = (this.words[i] ??= text('', p.size, this.wordLayer, { line: 2.6 }));
       const s = Math.max(0, (1 - boing((p.max - p.life) * 1.3) * 0.6) * clamp(p.life * 7, 0, 1)) * (p.size / l.fontSize);
       l.node.active = true;
-      say(l, p.text);
+      say(l, popupOf(p.text));
       l.color = color(p.color);
       l.node.setPosition(p.x, -p.y);
       this.upright(l.node, s, s);

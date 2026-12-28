@@ -1,4 +1,5 @@
 import { Node, ScrollView, tween, UITransform, v2, v3 } from 'cc';
+import { nameOf, t } from '../lang/index';
 import { LEVELS, levelUnlocked, starCount, type CampaignProgress } from '../sim/campaign';
 import type { Level } from '../sim/levels';
 import type { ArtName } from './art';
@@ -7,10 +8,9 @@ import { Night } from './Sky';
 import { toss, type Stage } from './stage';
 
 /** 地圖上的十關。第 3 關以後只有地圖本來就看得到的名稱和種類，沒有關卡內容 */
-export const NODES: readonly Pick<Level, 'no' | 'name' | 'kind'>[] = [
+export const NODES: readonly Pick<Level, 'no' | 'kind'>[] = [
   ...LEVELS,
-  { no: 3, name: '煞車', kind: 'action' }, { no: 4, name: '撞牆轉彎', kind: 'puzzle' }, { no: 5, name: '逆風', kind: 'action' }, { no: 6, name: '拆出一條路', kind: 'action' },
-  { no: 7, name: '一發當兩發', kind: 'puzzle' }, { no: 8, name: '推一把', kind: 'action' }, { no: 9, name: '隔牆開火', kind: 'action' }, { no: 10, name: '奇點', kind: 'boss' },
+  { no: 3, kind: 'action' }, { no: 4, kind: 'puzzle' }, { no: 5, kind: 'action' }, { no: 6, kind: 'action' }, { no: 7, kind: 'puzzle' }, { no: 8, kind: 'action' }, { no: 9, kind: 'action' }, { no: 10, kind: 'boss' },
 ];
 /** 接下來該玩的：第一個已解鎖但還沒過的；都過了就是最後一關 */
 export const currentLevel = (p: CampaignProgress): Level => LEVELS.find((l) => !p[l.id]?.stars[0] && levelUnlocked(p, l)) ?? LEVELS[LEVELS.length - 1]!;
@@ -59,9 +59,9 @@ export class WorldMap {
       fade.setPosition(0, -top);
       fade.setScale(w / 8, 1, 1);
     }
-    const back = ghost('‹ 主選單', root, tap.home, narrow ? 12 : flat ? 18 : 24, narrow ? 10 : flat ? 9 : 12, flat ? 44 : 0);
+    const back = ghost('home', t().map.back, root, tap.home, narrow ? 12 : flat ? 18 : 24, narrow ? 10 : flat ? 9 : 12, flat ? 44 : 0);
     back.at(page.left + 12, page.top + (flat ? 8 : 14));
-    const title = new Words('第 1 世界　漂流帶', narrow ? 24 : flat ? 23 : 30, root, { line: 4 });
+    const title = new Words(t().map.title, narrow ? 24 : flat ? 23 : 30, root, { line: 4 });
     const mid = page.top + (narrow ? 76.5 : flat ? 30 : 38.5);
     title.at(narrow ? page.left + 24 : (page.left + 12 + w - page.right - 76 - title.w) / 2, mid - title.h / 2);
     const stars = new Words(`★ ${count} / 30`, 21, root, { tint: C.pop });
@@ -95,7 +95,7 @@ export class WorldMap {
       const boss = l.kind === 'boss';
       const size = flat ? (boss ? 88 : 72) : boss ? 104 : 84;
       const say = tall ? (x < w / 2 ? 'right' : 'left') : 'below';
-      const b = new Button(`關卡${l.no}`, content, null, size, size, () => (open ? tap.level(level) : tap.locked(l.no)));
+      const b = new Button(`level${l.no}`, content, null, size, size, () => (open ? tap.level(level) : tap.locked(l.no)));
       b.node.setPosition(x, -y);
       const art: ArtName = now ? `orb-now-${i as 0 | 1}` : rec?.stars.some(Boolean) ? 'orb-done-0' : boss ? 'orb-boss' : `orb-${(i % 4) as 0 | 1 | 2 | 3}`;
       const orb = picture(art, b.face);
@@ -103,7 +103,7 @@ export class WorldMap {
       if (open) new Words(String(l.no), 34, b.face, { line: 3.4 }).at(-10, -25);
       else picture('node-lock', b.face);
       // 名稱和三顆星
-      const name = new Words(l.name, 18, b.node, { tint: open ? C.ink : '#a89ddb' });
+      const name = new Words(nameOf(l), 18, b.node, { tint: open ? C.ink : '#a89ddb' });
       const r = size / 2;
       // 右邊的名稱對齊三顆星的中間
       const nx = say === 'right' ? r + 10 + Math.max(0, (60 - name.w) / 2) : say === 'left' ? -r - 10 - name.w : -name.w / 2;
@@ -151,9 +151,9 @@ export class WorldMap {
       const [c, d] = tall ? [{ x: a.x, y: (a.y + b.y) / 2 }, { x: b.x, y: (a.y + b.y) / 2 }] : [{ x: (a.x + b.x) / 2, y: a.y }, { x: (a.x + b.x) / 2, y: b.y }];
       pen.curveTo(c.x, c.y, d.x, d.y, b.x, b.y);
       for (let k = i === 1 ? 0 : 1; k <= 60; k++) {
-        const t = k / 60;
-        const m = 1 - t;
-        const at3 = (p: number, q: number, r: number, s: number) => m * m * m * p + 3 * m * m * t * q + 3 * m * t * t * r + t * t * t * s;
+        const n = k / 60;
+        const m = 1 - n;
+        const at3 = (p: number, q: number, r: number, s: number) => m * m * m * p + 3 * m * m * n * q + 3 * m * n * n * r + n * n * n * s;
         spots.push({ x: at3(a.x, c.x, d.x, b.x), y: at3(a.y, c.y, d.y, b.y) });
       }
       if (i === upTo - 1) past = spots.length;

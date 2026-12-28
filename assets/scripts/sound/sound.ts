@@ -1,9 +1,12 @@
 import type { GameEvent } from '../sim/types';
 import type { Settings } from './settings';
 import { Music } from './music';
-import { asleep, awake, curb, limiter, link, mayPlay, openContext } from './platform';
+import { Basic } from './basic';
+import { asleep, awake, curb, limiter, link, mayPlay, mini, openContext, taped } from './platform';
+import { attempt, report } from './report';
 import type { SongId } from './score';
 import { warmSome } from './synth';
+import { Tape } from './tape';
 import { noiseWave, toneWave } from './wave';
 
 interface Tone {
@@ -36,13 +39,17 @@ export class Sound {
   private vol!: GainNode;
   private hiss!: Float32Array;
   private last = new Map<string, number>();
+  private live: { s: AudioBufferSourceNode; end: number }[] = [];
+  private fails = 0;
+  /** 播過幾段音效，檢查聲音時看的 */
+  private played = 0;
   private clearUntil = 0;
   private clearDepth = 1;
   private gems = 0;
   private song: SongId | null = null;
   private muffled = false;
   private cfg: Settings;
-  music: Music | null = null;
+  music: Music | Tape | null = null;
   /** 冰壺撞牆的聲音比較清脆 */
   ice = false;
 
@@ -53,12 +60,22 @@ export class Sound {
   /** 只能在使用者互動的事件裡呼叫 */
   unlock(): void {
     if (!this.cfg.music && !this.cfg.sfx) return;
+    if (taped && !this.music) {
+      const t = new Tape(mini!);
+      this.music = t;
+      t.muffle(this.muffled);
+      if (this.cfg.music) t.play(this.song);
+    } else if (this.music instanceof Tape) this.music.poke();
     if (!this.ctx) {
+      if (this.fails > 4) return;
       // 第一次開啟會自動進第 1 關，那時玩家還沒動手，瀏覽器不准出聲
       if (!mayPlay()) return;
       try {
         this.attach(openContext());
-      } catch {
+      } catch (e) {
+        this.fails++;
+        this.ctx = null;
+        report('openContext', e);
         return; // 沒有音效也能玩
       }
     }
@@ -79,6 +96,10 @@ export class Sound {
     this.guns.connect(this.out);
     const d = (this.hiss = new Float32Array(ctx.sampleRate));
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    if (this.music instanceof Tape) {
+      this.music.plug(ctx as unknown as Basic, limit);
+      return;
+    }
     this.music = new Music(ctx, limit, MUSIC * curve(this.cfg.musicVolume));
     this.music.muffle(this.muffled);
     if (this.cfg.music) this.music.play(this.song);
@@ -87,24 +108,33 @@ export class Sound {
   /** 設定改了 */
   configure(s: Settings): void {
     this.cfg = s;
+    this.music?.play(s.music ? this.song : null, 0.2);
+    if (this.music instanceof Music && !s.music) this.music.hush(0.25);
+    if (!s.sfx) this.hush();
     if (!this.ctx) return;
     this.vol.gain.setTargetAtTime(s.sfx ? SFX * curve(s.sfxVolume) : 0, this.ctx.currentTime, 0.015);
     this.music!.setVolume(MUSIC * curve(s.musicVolume));
-    this.music!.play(s.music ? this.song : null, 0.2);
   }
 
   suspend(): void {
+    if (this.music instanceof Tape) {
+      this.music.suspend();
+      this.hush();
+    }
     if (this.ctx) asleep(this.ctx);
   }
 
   resume(): void {
+    if (this.music instanceof Tape) this.music.resume();
     if (this.ctx) awake(this.ctx);
   }
 
   /** 有的手機退到背景後舊的聲音環境就不能用了，整個重建。音樂從頭開始 */
   rebuild(): void {
     if (!this.ctx) return;
-    this.ctx = this.music = null;
+    this.ctx = null;
+    if (this.music instanceof Tape) this.music.resume();
+    else this.music = null;
     this.last.clear();
     this.unlock();
   }
@@ -122,11 +152,16 @@ export class Sound {
   }
   /** 空閒時先算一小段音色，第一次點擊就不會卡一下。還有沒算好的就回傳 true */
   prepare(): boolean {
-    return this.cfg.music && !this.music && warmSome();
+    return !taped && this.cfg.music && !this.music && warmSome();
   }
   /** 每個畫面呼叫一次；tension 是戰況多緊張，0 到 1 */
   tick(tension: number, dt: number): void {
+    if (this.ctx instanceof Basic) this.ctx.tick();
     if (!this.music || !this.cfg.music) return;
+    if (this.music instanceof Tape) {
+      this.music.tick(dt);
+      return;
+    }
     this.music.setTension(tension, dt);
     this.music.update();
   }
@@ -171,6 +206,16 @@ export class Sound {
     s.buffer = b;
     s.connect(out);
     s.start(ctx.currentTime + delay);
+    this.played++;
+    // 記著還在響的，關掉聲音時才能真的停掉
+    const now = ctx.currentTime;
+    this.live = this.live.filter((l) => l.end > now);
+    this.live.push({ s, end: now + delay + data.length / ctx.sampleRate });
+  }
+  /** 關掉時直接停止，不只是調小聲：有的平台不理會音量 */
+  private hush(): void {
+    for (const { s } of this.live) attempt('sfx.stop', () => s.stop());
+    this.live = [];
   }
 
   consume(events: GameEvent[]): void {

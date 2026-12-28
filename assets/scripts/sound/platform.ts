@@ -1,17 +1,28 @@
+import { Basic, canPlan, type RawContext } from './basic';
+import { attempt } from './report';
+import type { TapeHost } from './tape';
+
 /**
- * 聲音和震動碰到平台的地方。只要求三樣：建立一段聲音、播放它、調音量，網頁、微信、抖音都有。
- * 濾波、壓縮、限幅這三種有的平台沒有，沒有就換成簡單的做法。
+ * 聲音和震動碰到平台的地方。只要求兩樣：建立一段聲音、播放它，網頁、微信、抖音都有。
+ * 濾波、壓縮、限幅、音量排程，有的平台沒有，沒有就換成簡單的做法。
  */
-interface Mini {
+interface Mini extends TapeHost {
   createWebAudioContext?(): AudioContext;
   getAudioContext?(): AudioContext;
-  getSystemInfoSync?(): { platform?: string; system?: string };
+  getSystemInfoSync?(): { platform?: string; system?: string; language?: string; SDKVersion?: string; version?: string; appName?: string; model?: string };
+  getStorageSync?(key: string): unknown;
+  setStorageSync?(key: string, value: string): void;
   vibrateShort?(o: { type?: string; fail?(): void }): void;
   vibrateLong?(o: { fail?(): void }): void;
 }
 const G = globalThis as { wx?: Mini; tt?: Mini; AudioContext?: new () => AudioContext; webkitAudioContext?: new () => AudioContext };
 /** 抖音也會有 wx 這個名字的相容物件，所以先看 tt */
 export const mini: Mini | null = G.tt ?? G.wx ?? null;
+export const host: 'douyin' | 'wechat' | 'web' = G.tt ? 'douyin' : G.wx ? 'wechat' : 'web';
+/** 音樂改播錄好的檔案。檔案只放在抖音的包裡 */
+export const taped = host === 'douyin';
+/** 平台和版本；問不到就是空的 */
+export const about = (): NonNullable<ReturnType<NonNullable<Mini['getSystemInfoSync']>>> => attempt('getSystemInfoSync', () => mini?.getSystemInfoSync?.()) ?? {};
 const hash = typeof location === 'undefined' ? '' : location.hash ?? '';
 
 /** 測試用：假裝平台只有最基本的三種節點 */
@@ -31,7 +42,8 @@ const plain = (c: AudioContext): AudioContext => ({
 export function openContext(): AudioContext {
   const Web = G.AudioContext ?? G.webkitAudioContext;
   const c = mini?.createWebAudioContext?.() ?? mini?.getAudioContext?.() ?? (Web ? new Web() : null);
-  if (!c) throw new Error('沒有聲音介面');
+  if (!c) throw new Error('no audio context');
+  if (taped || !canPlan(c)) return new Basic(c as unknown as RawContext) as unknown as AudioContext;
   // 舊版微信建立後要先叫醒一次
   if (mini) awake(c);
   return hash.includes('audio=plain') ? plain(c) : c;
@@ -50,7 +62,7 @@ export const awake = (c: BaseAudioContext): void => {
 };
 /** iOS 17.5 以上的微信小遊戲，退到背景再回來要重建聲音環境（官方說明） */
 export const mustRebuild = (): boolean => {
-  const s = mini?.getSystemInfoSync?.().system ?? '';
+  const s = about().system ?? '';
   const v = /^iOS (\d+)\.(\d+)/i.exec(s);
   return v !== null && Number(v[1]) * 100 + Number(v[2]) >= 1705;
 };

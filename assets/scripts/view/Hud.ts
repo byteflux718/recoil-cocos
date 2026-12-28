@@ -1,5 +1,6 @@
 import { Label, Node } from 'cc';
-import { goalText, type LevelStatus } from '../sim/campaign';
+import { goalOf, hintOf, nameOf, progressOf, t } from '../lang/index';
+import type { LevelStatus } from '../sim/campaign';
 import type { Level } from '../sim/levels';
 import { clamp } from '../sim/rules';
 import type { World } from '../sim/types';
@@ -120,7 +121,7 @@ export class Hud {
     alpha(this.knob, 0.82);
     this.stick.active = false;
     this.heavy = new Pen(root, 'heavy');
-    this.heavyText = text('重擊', 15, this.heavy.node, { tint: C.out, line: 0 });
+    this.heavyText = text(t().play.heavy, 15, this.heavy.node, { tint: C.out, line: 0 });
     this.heavy.node.active = at.heavy !== null;
     if (at.heavy) this.heavy.node.setPosition(at.heavy.x, -at.heavy.y);
     this.banner = group('banner', root);
@@ -142,8 +143,8 @@ export class Hud {
     const { banner } = this;
     banner.destroyAllChildren();
     banner.removeAllChildren();
-    const title = new Words(level.name, size, banner, { tint: C.pop, line: 5, lh: 1.1 });
-    const rest = [new Words(goalText(level), 18, banner, { max }), new Words(level.hint, 17, banner, { max }), ...(how ? [new Words(how, 17, banner, { tint: C.ship, max })] : [])];
+    const title = new Words(nameOf(level), size, banner, { tint: C.pop, line: 5, lh: 1.1 });
+    const rest = [new Words(goalOf(level), 18, banner, { max }), new Words(hintOf(level), 17, banner, { max }), ...(how ? [new Words(how, 17, banner, { tint: C.ship, max })] : [])];
     const h = title.h + rest.reduce((n, i) => n + i.h + gap, 0);
     let top = -h / 2;
     title.at(-title.w / 2, top);
@@ -190,13 +191,13 @@ export class Hud {
       }
     }
     st.stars.forEach((k, i) => swap(this.stars[i]!, k === 'lost' ? 'star-off' : 'star-on'));
-    const t = Math.floor(st.time);
-    say(this.time, `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`);
-    say(this.goal, st.goal.text);
+    const sec = Math.floor(st.time);
+    say(this.time, `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`);
+    say(this.goal, progressOf(st.goal));
     this.bar.set(st.goal.done / st.goal.total);
     const g = world.growth;
     if (g && this.lv) {
-      say(this.lv, `${g.level} 級`);
+      say(this.lv, t().play.level(g.level));
       this.xp!.set(g.xp / g.need);
     }
     this.stick.active = touch && playing && stick !== null;
@@ -298,8 +299,8 @@ export class Tools {
       x -= space;
       return b;
     };
-    if (at && playing) this.pause = button('暫停', 'icon-pause', this.tap.pause);
-    if (!at || !playing || at.unit > 1) this.mute = button('聲音', muted ? 'icon-mute' : 'icon-sound', this.tap.mute);
+    if (at && playing) this.pause = button('pause', 'icon-pause', this.tap.pause);
+    if (!at || !playing || at.unit > 1) this.mute = button('sound', muted ? 'icon-mute' : 'icon-sound', this.tap.mute);
   }
   /** 這個位置是按鈕，不算開火 */
   covers(x: number, y: number): boolean {

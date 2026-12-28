@@ -1,5 +1,6 @@
 import { clamp } from '../sim/rules';
 import { link, Muffler } from './platform';
+import { attempt } from './report';
 import { song, type Part, type Song, type SongId } from './score';
 import { tone, type InstrumentId } from './synth';
 
@@ -35,6 +36,8 @@ export class Music {
   private muffler: Muffler;
   private buffers = new Map<InstrumentId, AudioBuffer>();
   private decks: Deck[] = [];
+  /** 已經排進去、還沒響完的音符 */
+  private live: { s: AudioBufferSourceNode; end: number }[] = [];
   private tension = 0;
   private quiet = 0;
   private dipUntil = 0;
@@ -133,6 +136,17 @@ export class Music {
     this.dip.gain.setTargetAtTime(on ? 0.5 : 1, now, 0.09);
   }
 
+  /** 關掉音樂：過 wait 秒全部停止，不只是調小聲 */
+  hush(wait: number): void {
+    const at = this.ctx.currentTime + wait;
+    for (const { s, end } of this.live) if (end > at) attempt('music.stop', () => s.stop(at));
+    this.live = [];
+  }
+  private keep(s: AudioBufferSourceNode, end: number): void {
+    if (this.live.length > 200) this.live = this.live.filter((l) => l.end > this.ctx.currentTime);
+    this.live.push({ s, end });
+  }
+
   private buffer(id: InstrumentId): AudioBuffer {
     let b = this.buffers.get(id);
     if (!b) {
@@ -191,6 +205,7 @@ export class Music {
       g.gain.value = gain;
       link(s, g, out);
       s.start(at);
+      this.keep(s, at + 2);
       return;
     }
     const g = ctx.createGain();
@@ -207,5 +222,6 @@ export class Music {
     link(s, g, out);
     s.start(at);
     s.stop(end + tail * 7);
+    this.keep(s, end + tail * 7);
   }
 }

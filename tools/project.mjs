@@ -35,7 +35,7 @@ write(join(assets, 'main.scene'), [
   node('Canvas', 1, [3], [5, 6, 7], v3(W / 2, H / 2)),
   node('Camera', 2, [], [4], v3(0, 0, 1000)),
   part('cc.Camera', 3, {
-    _projection: 0, _priority: 0, _fov: 45, _fovAxis: 0, _orthoHeight: H / 2, _near: 0, _far: 2000, _color: color(24, 16, 56), _depth: 1, _stencil: 0, _clearFlags: 7,
+    _projection: 0, _priority: 0, _fov: 45, _fovAxis: 0, _orthoHeight: H / 2, _near: 0, _far: 2000, _color: color(42, 33, 99), _depth: 1, _stencil: 0, _clearFlags: 7,
     _rect: { __type__: 'cc.Rect', x: 0, y: 0, width: 1, height: 1 }, _aperture: 19, _shutter: 7, _iso: 0, _screenScale: 1, _visibility: UI | 1073741824, _targetTexture: null,
   }),
   part('cc.UITransform', 2, { _contentSize: { __type__: 'cc.Size', width: W, height: H }, _anchorPoint: { __type__: 'cc.Vec2', x: 0.5, y: 0.5 } }),

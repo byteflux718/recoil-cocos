@@ -1,4 +1,5 @@
 import { Node } from 'cc';
+import { LANGS, lang, t } from '../lang/index';
 import { Button, C, column, enter, group, picture, primary, row, second, Still, tween, Words } from './kit';
 import type { Box } from './layout';
 import { clampMin, type Stage } from './stage';
@@ -11,9 +12,11 @@ export class Home {
   private logo: Node;
   private push = 0;
 
-  constructor(parent: Node, s: Stage, now: string, tap: { map(): void; none(): void }) {
+  constructor(parent: Node, s: Stage, now: string, tap: { map(): void; none(): void; settings(): void }) {
     this.root = group('home', parent);
     const { root } = this;
+    const say = t().home;
+    const { logo } = LANGS[lang()];
     const { w, h, narrow, flat } = s;
     const { page } = s.room;
     const low = h <= 350 && flat;
@@ -23,29 +26,28 @@ export class Home {
     // 標題三個字各歪各的
     this.logo = group('logo', root);
     ([[-1, 5, 0], [0, -3.5, 0.05], [1, 3, -0.03]] as const).forEach(([at, turn, drop], i) => {
-      const n = picture(`logo-${i as 0 | 1 | 2}`, this.logo);
+      const n = picture(logo[i]!, this.logo);
       n.setPosition(at * 1.084 * size, -drop * size);
       n.angle = turn;
       n.setScale(size / 100, size / 100, 1);
       enter(n, 0.05 + i * 0.08, { dy: -70, k: 1.25, t: 0.5, easing: 'bounceOut' });
     });
-    const lead = new Words('往哪開槍，就往反方向飛。', low ? 18 : clampMin(20, Math.min(w, h) * 0.03, 27), root, { line: 3 });
+    const lead = new Words(say.lead, low ? 18 : clampMin(20, Math.min(w, h) * 0.03, 27), root, { line: 3 });
 
     const [bw, bh] = flat ? [290, 78.8] : [narrow ? Math.min(220, w - 48) : 300, 84.8];
     const space = flat ? 9 : 12;
-    const play = primary('', root, tap.map, bh, bw);
-    play.node.name = 'button:闖關';
-    play.put(column([new Words('闖關', 27, play.face, { tint: C.out, line: 0 }), new Words(now, 16, play.face, { tint: C.out, line: 0 })], -4), 1.5);
+    const play = primary('play', '', root, tap.map, bh, bw);
+    play.put(column([new Words(say.play, 27, play.face, { tint: C.out, line: 0 }), new Words(now, 16, play.face, { tint: C.out, line: 0 })], -4), 1.5);
     const half = (bw - space) / 2;
     const [r1, r2, fs] = flat ? [44, 46, 17] : [52, 54, 18];
     const four = [
-      second('無盡模式', root, tap.none, fs, half, r1), second('每日挑戰', root, tap.none, fs, half, r1),
-      new Button('換船', root, 'btn', half, r2, tap.none), second('設定', root, tap.none, fs, half, r2),
+      second('endless', say.endless, root, tap.none, fs, half, r1), second('daily', say.daily, root, tap.none, fs, half, r1),
+      new Button('ship', root, 'btn', half, r2, tap.none), second('settings', say.settings, root, tap.settings, fs, half, r2),
     ];
     const ship = four[2]!;
     const hull = picture('hull', ship.face);
     hull.setScale(42 / 66, 42 / 66, 1);
-    ship.put(row([new Still(hull, 36, 36), new Words('換船', fs, ship.face)], 8), 2);
+    ship.put(row([new Still(hull, 36, 36), new Words(say.ship, fs, ship.face)], 8), 2);
     const menu = [play, ...four];
 
     if (flat) {
@@ -70,7 +72,7 @@ export class Home {
       let y = h - page.bottom - h * 0.05;
       // 操作說明：手機直向放不下，改在第 1 關教
       if (!narrow) {
-        const pairs = s.touch ? [['拖曳', '往拖的方向連射'], ['第二指或重擊鈕', '按住蓄力，放開重擊']] : [['按住左鍵', '瞄準連射'], ['右鍵或空白鍵', '按住蓄力，放開重擊']];
+        const pairs = s.touch ? say.touch : say.mouse;
         const keys = row(pairs.map(([a, b]) => row([new Words(a!, 16, root, { tint: C.pop }), new Words(b!, 16, root)], 9)), 30);
         y -= keys.h;
         keys.at((w - keys.w) / 2, y);

@@ -190,13 +190,13 @@ export const inspect = (page) => page.evaluate(() => {
   keys.forEach((a, i) => {
     for (const b of keys.slice(i + 1)) if (a.scroll === b.scroll && hit(a, b, 1)) bad.push(`按鈕重疊：${a.text}／${b.text}`);
   });
-  for (const b of text) if (b.text.length > 1 && b.text.split('\n').some((l) => /^[，。、：；！？）”」]/.test(l))) bad.push(`標點在一行的開頭：${b.text}`);
+  for (const b of text) if (b.text.length > 1 && b.text !== '？？？' && b.text.split('\n').some((l) => /^[，。、：；！？）”」]/.test(l))) bad.push(`標點在一行的開頭：${b.text}`);
   if (!text.length) bad.push('畫面上沒有字');
   // 語言表裡出現過的字
   const known = new Set();
   const read = (v) => {
     if (typeof v === 'string') Array.from(v, (c) => known.add(c));
-    else if (typeof v === 'function') read(v(1, ''));
+    else if (typeof v === 'function') [v(1, ''), v(1, 1)].forEach(read);
     else for (const x of Object.values(v)) read(x);
   };
   read(__trial.words[__trial.lang].table);

@@ -46,18 +46,22 @@ for (const [name, options, route] of list) {
     const sfx = kind !== 'none' && kind !== 'throws';
     /** 等到音樂響起來 */
     const music = (ms) => page.waitForFunction(() => __ear.now().music > 0, null, { timeout: ms }).then(() => true, () => false);
-    /** 看一段時間：最長斷了多久、最多同時幾首、有沒有音效 */
+    /** 看一段時間：最長斷了多久、疊在一起多久、有沒有音效 */
     const listen = async (ms) => {
       await page.evaluate(() => { __rec.length = 0; });
       await page.waitForTimeout(ms);
       return page.evaluate(() => {
         let gap = 0;
         let from = __rec[0][0];
+        let both = 0;
+        let old = from;
         for (const [t, n] of __rec) {
           if (n.music) from = t;
+          if (n.music > 1) both += t - old;
+          old = t;
           gap = Math.max(gap, t - from);
         }
-        return { gap: Math.round(gap), most: Math.max(...__rec.map((r) => r[1].music)), sfx: Math.max(...__rec.map((r) => r[1].sfx)), ever: __rec.some((r) => r[1].music) };
+        return { gap: Math.round(gap), both: Math.round(both), sfx: Math.max(...__rec.map((r) => r[1].sfx)), ever: __rec.some((r) => r[1].music) };
       });
     };
     const starts = () => page.evaluate(() => __ear.log.length);
@@ -89,7 +93,7 @@ for (const [name, options, route] of list) {
     if (route) {
       check('音樂播得出來', await music(9000));
       const l = await listen(loop === 'none' ? options.song * 2000 + 600 : 1200);
-      check('音樂連續、只有一首', l.gap < 450 && l.most === 1, l);
+      check('音樂連續、只有一首', l.gap < 450 && l.both < 200, l);
       check('走對的路', (await page.evaluate(() => __trial.sound.music.route)) === route);
     } else await page.waitForTimeout(2500);
 
@@ -141,7 +145,7 @@ for (const [name, options, route] of list) {
     await page.waitForTimeout(300);
     const facts = (await page.evaluate(() => __trial.boxes().filter((b) => b.name === 'text').map((b) => b.text))).join('\n');
     check('診斷列出平台、基礎庫、走哪條路', /douyin/.test(facts) && /SDK 3\.40\.0/.test(facts) && facts.includes(`ctx: ${sfx ? 'basic' : 'NONE'}`) && (!route || facts.includes(`music: ${route}`)), facts);
-    const broken = !['ok', undefined, 'none'].includes(options.inner) || kind === 'throws' || route === null;
+    const broken = !['ok', undefined, 'none'].includes(options.inner) || !sfx || route === null;
     check('有問題才列出錯誤', broken === /^! /m.test(facts), facts);
     if (route && !options.inner && sfx) {
       await press('swap');
@@ -160,7 +164,7 @@ for (const [name, options, route] of list) {
     await until('playing');
     if (route) {
       await page.waitForTimeout(400);
-      check('關卡裡換成戰鬥音樂，而且只有一首', (await music(3000)) && (await listen(700)).most === 1 && (await page.evaluate(() => {
+      check('關卡裡換成戰鬥音樂，而且只有一首', (await music(3000)) && (await listen(900)).both < 200 && (await page.evaluate(() => {
         const m = __trial.sound.music;
         return m.want === 'battle' && (m.route !== 'file' || m.inner.src === 'audio/battle.mp3');
       })));

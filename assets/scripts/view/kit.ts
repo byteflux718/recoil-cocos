@@ -1,4 +1,4 @@
-import { Color, Graphics, Label, Layers, Node, resources, Sprite, SpriteFrame, Tween, tween, UIOpacity, UITransform, v3, Vec3 } from 'cc';
+import { assetManager, Color, Graphics, Label, Layers, Node, resources, Sprite, SpriteFrame, Tween, tween, UIOpacity, UITransform, v3, Vec3 } from 'cc';
 import { LANGS, lang } from '../lang/index';
 import { ART, type ArtName } from './art';
 
@@ -18,6 +18,8 @@ export const onArt = (f: (k: number) => void): void => {
 /** 讀全部的圖。叫幾次都只讀一次；失敗了下次再叫會重讀。first 是要先讀的，載入畫面馬上就要用 */
 export function loadArt(first: readonly ArtName[]): Promise<void> {
   if (art) return art;
+  // 小遊戲的圖都在包裡，不用怕同時讀太多；引擎原本一次只讀 12 個，四百多個小檔要排隊很久
+  assetManager.downloader.maxConcurrency = Math.max(assetManager.downloader.maxConcurrency, 24);
   const load = new Promise<void>((done, fail) => {
     resources.load(first.map((n) => `art/${n}/spriteFrame`), SpriteFrame, (_, list) => {
       // 這幾張失敗沒關係，下面會再讀一次

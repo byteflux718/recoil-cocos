@@ -154,6 +154,8 @@ try {
     return now === want ? [] : [name, lang, now, want];
   };
   const wrong = [];
+  // 等進場動畫停下來，按鈕才在定位
+  await page.waitForFunction(() => __trial.phaseT > 1);
   await press('settings');
   for (const l of ['hans', 'hant', 'hans']) {
     await press(`lang-${l}`);

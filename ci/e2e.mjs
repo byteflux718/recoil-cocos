@@ -43,7 +43,9 @@ try {
     const emit = sound.emit;
     sound.emit = (...a) => (__cues.push(['出聲', __trial.phase, __trial.world.t]), emit.apply(sound, a));
     const on = sound.on;
+    globalThis.__heavy = 0;
     sound.on = (e) => {
+      if (e.type === 'heavy') __heavy++;
       const n = __cues.length;
       on.call(sound, e);
       if (__cues.length > n) note(`事件:${e.type}`);
@@ -302,7 +304,7 @@ try {
       const buzz = await page.evaluate(() => __buzz);
       // iPhone 的瀏覽器沒有震動，Playwright 的 WebKit 也說自己不能觸控，這時應該安靜略過
     const can = await page.evaluate(() => navigator.maxTouchPoints > 0);
-    check(can ? '重擊、亮星星時有震動' : '不能震動的環境安靜略過', can ? buzz.some((b) => b?.[0] === 15) && (heavies === 0 || buzz.some((b) => b?.[0] === 22)) : buzz.length === 0, { 重擊: heavies, 震動: [...new Set(buzz.map(String))] });
+    check(can ? '重擊、亮星星時有震動' : '不能震動的環境安靜略過', can ? buzz.some((b) => b?.[0] === 15) && ((await page.evaluate(() => __heavy)) === 0 || buzz.some((b) => b?.[0] === 22)) : buzz.length === 0, { 按了重擊: heavies, 真的打出: await page.evaluate(() => __heavy), 震動: [...new Set(buzz.map(String))] });
     }
     if (touch) check('重擊鈕的樣子和實際冷卻一致', wrong === 0 && seen.has(true), { 不一致: wrong, 看過冷卻中: seen.has(false) });
     console.log(`[${name}] 選卡 ${picked} 次`);

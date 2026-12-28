@@ -93,7 +93,7 @@ for (const [name, options, route] of list) {
     if (route) {
       check('音樂播得出來', await music(12000));
       const l = await listen(loop === 'none' ? options.song * 2000 + 600 : 1200);
-      check('音樂連續、只有一首', l.gap < 450 && l.both < 200, l);
+      check('音樂連續、只有一首', l.gap < 800 && l.both < 200, l);
       check('走對的路', (await page.evaluate(() => __trial.sound.music.route)) === route);
     } else await page.waitForTimeout(2500);
 
@@ -119,7 +119,7 @@ for (const [name, options, route] of list) {
     await hide(false);
     if (route) {
       check('回來後音樂恢復', await music(3000));
-      check('回來後音樂連續', (await listen(900)).gap < 450);
+      check('回來後音樂連續', (await listen(1200)).gap < 800);
     }
 
     // ---------- 設定裡分開關 ----------

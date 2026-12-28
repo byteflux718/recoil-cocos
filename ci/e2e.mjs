@@ -89,6 +89,8 @@ try {
     await layout('無盡模式暫停');
     await press('home');
     await until('title');
+    // 按鈕還在滑進來時，慢的電腦會點到它剛才的位置
+    await page.waitForTimeout(700);
     await press('ship');
     await until('ships');
     await layout('換船頁');

@@ -72,6 +72,9 @@ try {
   /** 語言表的字 */
   const word = (path) => page.evaluate((p) => p.split('.').reduce((o, k) => o[k], __trial.words[__trial.lang].table), path);
 
+  /** 「先過第幾關」的提示 */
+  const need = (n) => page.evaluate((i) => { const l = __trial.words[__trial.lang].table.level; return l.unlock(i, l.names[i - 1]); }, n);
+
   check('照系統語言', (await page.evaluate(() => __trial.lang)) === lang);
 
   // ---------- 首頁 ----------
@@ -79,11 +82,17 @@ try {
     await layout('首頁');
     await shot('home');
     check('玩家動手之前沒有建立聲音', await page.evaluate(() => __trial.sound.ctx === null));
-    for (const b of ['endless', 'daily', 'ship']) {
+    for (const b of ['endless', 'daily']) {
       await press(b);
       check(`「${b}」只有提示`, (await says(await word('trial.none'))) && (await phase()) === 'title');
     }
     await layout('首頁加提示', 350);
+    await press('ship');
+    await until('ships');
+    await layout('換船頁');
+    await press('back');
+    await until('title');
+    await page.waitForTimeout(600);
     check('點過之後聲音開始，放首頁的音樂', await page.evaluate(() => __trial.sound.ctx?.state === 'running' && __trial.sound.song === 'title'));
     await press('sound');
     await page.waitForTimeout(80);
@@ -102,10 +111,11 @@ try {
     await layout('地圖');
     await shot('map');
     check('地圖十關都在，一開始 0 顆星', (await boxes()).filter((b) => /^level\d/.test(b.text)).length === 10 && (await star()) === '★ 0 / 30');
-    await press('level2');
-    check('第 2 關還鎖著，會說要先過第 1 關', (await says((await page.evaluate(() => { const l = __trial.words[__trial.lang].table.level; return l.unlock(1, l.names[0]); })))) && (await phase()) === 'map');
-    await press('level3');
-    check('第 3 關鎖著', (await says(await word('trial.levels'))) && (await phase()) === 'map');
+    for (const n of [2, 3]) {
+      await press(`level${n}`);
+      check(`第 ${n} 關還鎖著，會說要先過第 ${n - 1} 關`, (await says(await need(n - 1))) && (await phase()) === 'map');
+      await page.waitForTimeout(300);
+    }
     // 拖曳可以捲動，而且不會誤點
     const scroll = () => page.evaluate(() => __trial.boxes().find((b) => b.text === 'level1').y + __trial.boxes().find((b) => b.text === 'level1').x);
     const from = await scroll();
@@ -309,13 +319,21 @@ try {
     if (touch) check('重擊鈕的樣子和實際冷卻一致', wrong === 0 && seen.has(true), { 不一致: wrong, 看過冷卻中: seen.has(false) });
     console.log(`[${name}] 選卡 ${picked} 次`);
     await press('main');
+    await until('brief');
+    check('第 2 關的「下一關」到第 3 關的說明', (await page.evaluate(() => __trial.level)) === 'w1-3');
+    await layout('第 3 關說明');
+    await press('back');
     await until('map');
     const won = [...one.stars, ...two.stars].filter(Boolean).length;
     check('回到地圖，星星數對', (await star()) === `★ ${won} / 30`, await star());
     await layout('過關後的地圖', 1200);
     await shot('map2');
+    await press('level4');
+    check('過第 2 關後，第 4 關仍然鎖著', (await says(await need(3))) && (await phase()) === 'map');
+    await page.waitForTimeout(300);
     await press('level3');
-    check('過第 2 關後，第 3 關仍然鎖著', (await says(await word('trial.levels'))) && (await phase()) === 'map');
+    await until('brief');
+    check('第 3 關打得開', (await page.evaluate(() => __trial.level)) === 'w1-3');
   }
   check('沒有主控台錯誤、警告或對外請求', problems.length === 0, problems.slice(0, 6));
   check('沒有找不到的檔案', site.missing.length === 0, site.missing);

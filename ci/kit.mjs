@@ -59,8 +59,50 @@ export async function open(browser, url, view, before, extra = '', locale = 'zh-
   page.on('console', (m) => ['error', 'warning'].includes(m.type()) && !/GPU stall|swiftshader/i.test(m.text()) && problems.push(`${m.type()} ${m.text().slice(0, 300)}`));
   page.on('request', (r) => !r.url().startsWith(new URL(url).origin) && !/^(data|blob):/.test(r.url()) && problems.push(`對外請求 ${r.url()}`));
   await before?.(page);
+  if (process.env.FAST) await swift(page);
   await page.goto(`${url}#debug${extra}`);
   return { ctx, page, problems };
+}
+
+/**
+ * FAST=1：遊戲時間自己一格一格走，等待變成走幾格，只在截圖時才畫。沒有顯示卡的電腦快很多，也不會來不及反應。
+ * 看真的時間（開啟速度、聲音）的測試不能用。
+ */
+async function swift(page) {
+  const { fakeClock } = await import('../../scripts/cocos-clock.ts');
+  await page.addInitScript(fakeClock, true);
+  const real = { wait: page.waitForFunction.bind(page), sleep: page.waitForTimeout.bind(page), shot: page.screenshot.bind(page) };
+  /** 到首頁之前照真的時間走 */
+  const ready = () => page.evaluate(() => {
+    if (globalThis.__trial?.phase === undefined || globalThis.__trial.phase === 'loading') return false;
+    if (!globalThis.__swift) globalThis.__hand();
+    return (globalThis.__swift = true);
+  }).catch(() => false);
+  const frames = (n, show = false) => page.evaluate(([k, s]) => globalThis.__frames(k, s), [n, show]);
+  page.settle = async () => { if (await ready()) await page.evaluate(() => globalThis.__settle()); };
+  page.waitForTimeout = async (ms) => { if (!(await ready())) return real.sleep(ms); await frames(Math.ceil(ms / 16)); if (ms >= 60) await real.sleep(Math.min(ms, 80)); };
+  page.screenshot = async (o) => { if (await ready()) await frames(1, true); return real.shot(o); };
+  page.waitForFunction = async (fn, arg, { timeout = 30000 } = {}) => {
+    const end = Date.now() + timeout;
+    for (let n = 0; ; n += 30) {
+      const swift = await ready();
+      // 走一格看一次，一趟最多三十格。重新載入的途中不能執行，等一下再試
+      const v = await page.evaluate(([src, a, k]) => {
+        const f = (0, eval)(`(${src})`);
+        for (let i = 0; ; i++) {
+          const got = f(a);
+          if (got || i >= k) return got;
+          globalThis.__frames(1);
+        }
+      }, [String(fn), arg, swift ? 30 : 0]).catch((e) => { if (/Execution context|navigation/i.test(e.message)) return null; throw e; });
+      if (v) {
+        await ready();
+        return { jsonValue: async () => v };
+      }
+      if (Date.now() > end || (swift && n > timeout / 16)) throw new Error(`等太久：${fn}`);
+      if (!swift) await real.sleep(100);
+    }
+  };
 }
 
 /**
@@ -94,6 +136,7 @@ export async function hands(page, engine, touch, fail = async () => {}) {
       await f.down(x, y);
       await f.up(x, y);
     } else await page.mouse.click(x, y);
+    await page.settle?.();
   };
   const button = async (id) => {
     // 進場動畫開始前是透明的，等它出現
@@ -160,7 +203,8 @@ export const inspect = (page) => page.evaluate(() => {
   for (const l of Object.values(__trial.words)) read(l.table.self);
   for (const b of words) {
     const odd = Array.from(b.text).filter((c) => /[\u3000-\u303f\u3400-\u9fff\uff00-\uffef“”]/.test(c) && !known.has(c));
-    if (odd.length) bad.push(`不在語言表：${b.text}（${odd.join('')}）`);
+    // 管理員模式自己的字不在語言表裡，正式版才能完全拿掉
+    if (odd.length && !/^(管理[員员]|全部[關关]卡|直接[過过]|下一[階阶])/.test(b.text)) bad.push(`不在語言表：${b.text}（${odd.join('')}）`);
   }
   return bad;
 });

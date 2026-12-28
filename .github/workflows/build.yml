@@ -1,118 +1,25 @@
-name: 打包
+# 只發佈打包好的網頁版（web/）。這裡不再打包，也不再放新的遊戲原始碼。
+name: 發佈網頁版
 on:
   push:
     branches: [main]
-  workflow_dispatch:
-    inputs:
-      os:
-        description: 打包用的雲端電腦
-        type: choice
-        options: [windows-2025, macos-15]
-        default: windows-2025
-      cpus:
-        description: 只用幾個核心（windows；0 是全部。私人儲存庫的電腦只有 2 核，用來估時間）
-        default: '0'
 permissions:
   contents: read
 concurrency:
-  # 推送新版會取消舊的；手動測量各自一組
-  group: build-${{ github.ref }}-${{ inputs.os }}-${{ inputs.cpus }}
+  group: web-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  # 每個平台一台雲端電腦，同時打包；編輯器放在快取裡
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        platform: [web-mobile, wechatgame, bytedance-mini-game]
-    runs-on: ${{ inputs.os || 'windows-2025' }}
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: 編輯器快取
-        id: cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/cocos
-          key: cocos-3.8.8-${{ runner.os }}-${{ hashFiles('ci/editor.json') }}
-          restore-keys: cocos-3.8.8-${{ runner.os }}-
-      - name: 安裝編輯器
-        timeout-minutes: 30
-        run: node ci/install.mjs "${{ runner.temp }}/cocos"
-      # 只用素材完全相同的快取。拿舊的來補會留下舊的圖片尺寸（圖改小後 Cocos 報錯誤 3300）
-      - name: 匯入結果的快取
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            library/
-            temp/
-          key: import2-${{ runner.os }}-${{ matrix.platform }}-${{ hashFiles('assets/**', 'settings/**') }}
-      - name: 打包
-        timeout-minutes: 15
-        run: node ci/build.mjs "${{ runner.temp }}/cocos" ${{ matrix.platform }} 12
-        env:
-          CPUS: ${{ inputs.cpus || '0' }}
-      - name: 存編輯器快取
-        if: matrix.platform == 'web-mobile' && steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/cocos
-          key: cocos-3.8.8-${{ runner.os }}-${{ hashFiles('ci/editor.json') }}
-      - name: 留下產物
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ${{ matrix.platform }}
-          path: build/${{ matrix.platform }}/
-          if-no-files-found: error
-          retention-days: 30
-      - name: 留下紀錄
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: log-${{ matrix.platform }}
-          path: |
-            out/
-          retention-days: 7
-
+  # 用真的瀏覽器、真的時間走一遍。測試程式不含遊戲原始碼
   test:
-    needs: build
-    name: ${{ matrix.name }}
+    name: ${{ matrix.engine }} ${{ matrix.view }} ${{ matrix.part }} ${{ matrix.lang }}
     strategy:
       fail-fast: false
       matrix:
-        # each 的每一項各跑一次，@ 換成那一項
-        include:
-          - { name: WebKit 選單 繁體, engine: webkit, each: 367x646 390x844 844x390 desktop iphone, cmd: 'e2e.mjs packs/web-mobile webkit @ menu shots hant' }
-          - { name: WebKit 整條流程 繁體, engine: webkit, each: 367x646 390x844 844x390 desktop iphone, cmd: 'e2e.mjs packs/web-mobile webkit @ flow shots hant' }
-          - { name: Chromium 選單 繁體, engine: chromium, each: 367x646 390x844 844x390 desktop android, cmd: 'e2e.mjs packs/web-mobile chromium @ menu shots hant' }
-          - { name: WebKit 選單 簡體, engine: webkit, each: 367x646 390x844 844x390 desktop iphone, cmd: 'e2e.mjs packs/web-mobile webkit @ menu shots hans' }
-          - { name: WebKit 整條流程 簡體, engine: webkit, each: 367x646 390x844 844x390 desktop iphone, cmd: 'e2e.mjs packs/web-mobile webkit @ flow shots hans' }
-          - { name: Chromium 選單 簡體, engine: chromium, each: 367x646 390x844 844x390 desktop android, cmd: 'e2e.mjs packs/web-mobile chromium @ menu shots hans' }
-          # Chromium 沒有顯示卡時很慢，擠在一起自動玩家會來不及反應，所以一個尺寸一台
-          - { name: Chromium 整條流程 367x646 繁體, engine: chromium, each: 367x646, cmd: 'e2e.mjs packs/web-mobile chromium @ flow shots hant' }
-          - { name: Chromium 整條流程 390x844 繁體, engine: chromium, each: 390x844, cmd: 'e2e.mjs packs/web-mobile chromium @ flow shots hant' }
-          - { name: Chromium 整條流程 844x390 繁體, engine: chromium, each: 844x390, cmd: 'e2e.mjs packs/web-mobile chromium @ flow shots hant' }
-          - { name: Chromium 整條流程 desktop 繁體, engine: chromium, each: desktop, cmd: 'e2e.mjs packs/web-mobile chromium @ flow shots hant' }
-          - { name: Chromium 整條流程 android 繁體, engine: chromium, each: android, cmd: 'e2e.mjs packs/web-mobile chromium @ flow shots hant' }
-          - { name: Chromium 整條流程 367x646 簡體, engine: chromium, each: 367x646, cmd: 'e2e.mjs packs/web-mobile chromium @ flow shots hans' }
-          - { name: Chromium 整條流程 390x844 簡體, engine: chromium, each: 390x844, cmd: 'e2e.mjs packs/web-mobile chromium @ flow shots hans' }
-          - { name: Chromium 整條流程 844x390 簡體, engine: chromium, each: 844x390, cmd: 'e2e.mjs packs/web-mobile chromium @ flow shots hans' }
-          - { name: Chromium 整條流程 desktop 簡體, engine: chromium, each: desktop, cmd: 'e2e.mjs packs/web-mobile chromium @ flow shots hans' }
-          - { name: Chromium 整條流程 android 簡體, engine: chromium, each: android, cmd: 'e2e.mjs packs/web-mobile chromium @ flow shots hans' }
-          # 每一頁兩種語言
-          - { name: WebKit 每一頁, engine: webkit, each: 390x844 367x646 844x390, cmd: 'pages.mjs packs/web-mobile webkit @ shots' }
-          - { name: WebKit 每一頁（大螢幕）, engine: webkit, each: desktop iphone, cmd: 'pages.mjs packs/web-mobile webkit @ shots' }
-          - { name: Chromium 每一頁, engine: chromium, each: 390x844 844x390, cmd: 'pages.mjs packs/web-mobile chromium @ shots' }
-          - { name: Chromium 每一頁（其他）, engine: chromium, each: 367x646 android, cmd: 'pages.mjs packs/web-mobile chromium @ shots' }
-          - { name: Chromium 每一頁（桌面）, engine: chromium, each: desktop, cmd: 'pages.mjs packs/web-mobile chromium @ shots' }
-          # 模擬功能很少的抖音；開真正的微信、抖音包
-          - { name: 抖音聲音 WebKit, engine: webkit, each: 1 2 3 4 5 6 7 8 9 10 11 12 13 14, cmd: 'sound.mjs packs/web-mobile webkit @/14' }
-          - { name: 抖音聲音 Chromium 1, engine: chromium, each: 1 2 3 4 5 6 7, cmd: 'sound.mjs packs/web-mobile chromium @/14' }
-          - { name: 抖音聲音 Chromium 2, engine: chromium, each: 8 9 10 11 12 13 14, cmd: 'sound.mjs packs/web-mobile chromium @/14' }
-          - { name: 開微信、抖音包, engine: chromium, each: wechatgame bytedance-mini-game, cmd: 'pack.mjs packs/@ auto shots' }
+        engine: [webkit, chromium]
+        view: [367x646, 390x844, 844x390, desktop]
+        part: [menu, flow]
+        lang: [hant, hans]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -122,19 +29,12 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: '{web-mobile,wechatgame,bytedance-mini-game}'
-          path: packs
       - name: 安裝瀏覽器和中文字型
         run: |
-          (cd ci && npm ci && npm run typecheck && npx playwright install --with-deps ${{ matrix.engine }})
+          (cd ci && npm ci && npx playwright install --with-deps ${{ matrix.engine }})
           sudo apt-get install -y -q fonts-noto-cjk
       - name: 測試
-        run: printf '%s\n' $EACH | xargs -P 4 -I@ sh -c "node ci/$CMD"
-        env:
-          EACH: ${{ matrix.each }}
-          CMD: ${{ matrix.cmd }}
+        run: node ci/e2e.mjs web ${{ matrix.engine }} ${{ matrix.view }} ${{ matrix.part }} shots ${{ matrix.lang }}
       - name: 留下截圖
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -146,7 +46,6 @@ jobs:
 
   pages:
     needs: test
-    if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -157,10 +56,10 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          name: web-mobile
-          path: web
+          persist-credentials: false
+          sparse-checkout: web
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: web

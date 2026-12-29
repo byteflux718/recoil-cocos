@@ -70,7 +70,7 @@ try {
     if (process.env.SHOW) console.log(JSON.stringify(await boxes()));
   };
   /** 「先過第幾關」的提示 */
-  const need = (n) => page.evaluate((i) => { const l = __trial.words[__trial.lang].table.level; return l.unlock(i, l.names[i - 1]); }, n);
+  const need = (n) => page.evaluate((i) => { const { level, worlds } = __trial.words[__trial.lang].table; return level.unlock(`1-${i}`, worlds[0].names[i - 1]); }, n);
 
   check('照系統語言', (await page.evaluate(() => __trial.lang)) === lang);
 
@@ -134,6 +134,8 @@ try {
     }
     await press('home');
     await until('title');
+    // 按鈕進場時位置還在動，慢的電腦會按空
+    await page.waitForTimeout(500);
     await press('play');
     await until('map');
   }

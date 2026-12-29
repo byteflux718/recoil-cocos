@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { extname, join, normalize } from 'node:path';
 import { chromium, devices, webkit } from 'playwright';
 
-export { around, fight, ROUTE, steer } from './route.mjs';
+export { fight, lesson, steer } from './route.mjs';
 
 const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.wasm': 'application/wasm', '.ico': 'image/x-icon', '.mp3': 'audio/mpeg' };
 /** more：這裡找不到的檔案改到那裡找 */

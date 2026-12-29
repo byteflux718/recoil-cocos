@@ -3,7 +3,7 @@
 //   flow  從首頁一路玩：第 1 關 → 過關 → 下一關 → 第 2 關 → 過關 → 地圖
 // 用法：node e2e.mjs <網頁版資料夾或網址> <chromium|webkit> <367x646|390x844|844x390|desktop|iphone|android> <menu|flow> [輸出資料夾] [hant|hans]
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { around, EXTRA, fight, hands, inspect, launch, open, point, ROUTE, serve, VIEWS } from './kit.mjs';
+import { EXTRA, fight, hands, inspect, launch, lesson, open, point, serve, VIEWS } from './kit.mjs';
 
 const [, , target, engine, view, part, out = 'out', lang = 'hant'] = process.argv;
 mkdirSync(out, { recursive: true });
@@ -172,8 +172,7 @@ try {
       const s = await page.evaluate(() => {
         const { world: w, phase: p, layout: l } = __trial;
         const q = w.player;
-        if (w.shards.length === 8) w.shards.forEach((g, i) => (g.i = i));
-        return { p, steps: __trial.log.length, t: w.t, x: q.x, y: q.y, vx: q.vx, vy: q.vy, n: w.course.shards, at: __trial.toScreen(q.x, q.y), left: w.shards[0]?.i, flip: l.flip, heavy: l.heavy, id: __trial.level, ready: q.heavyCd === 0, lit: __trial.lit, still: p === 'playing' && !w.course.result, foes: w.enemies.map((e) => [e.x, e.y, e.vx, e.vy]), wait: __trial.phaseT };
+        return { p, steps: __trial.log.length, t: w.t, x: q.x, y: q.y, vx: q.vx, vy: q.vy, n: w.course.shards, at: __trial.toScreen(q.x, q.y), part: w.course.part, gems: w.shards.filter((g) => g.gem).map((g) => [g.x, g.y]), exit: [w.course.level.goal.x, w.course.level.goal.y], flip: l.flip, heavy: l.heavy, id: __trial.level, ready: q.heavyCd === 0, lit: __trial.lit, still: p === 'playing' && !w.course.result, foes: w.enemies.map((e) => [e.x, e.y, e.vx, e.vy]), wait: __trial.phaseT };
       });
       if (s.p === 'verdict') break;
       if (s.id === 'w1-2' && s.still && s.lit !== null && s.t > 0.2) {
@@ -203,8 +202,7 @@ try {
         }
         continue;
       }
-      // 碎片的順序就是路線的順序：往還沒撿的第一個去，撿完去出口
-      const o = s.id === 'w1-1' ? around(s, s.left ?? ROUTE.length - 1) : fight(s);
+      const o = s.id === 'w1-1' ? lesson(s) : fight({ ...s, gems: undefined });
       const a = s.flip ? Math.PI / 2 - o.aim : o.aim;
       const [dx, dy] = [Math.cos(a), Math.sin(a)];
       if (f) {
@@ -298,7 +296,7 @@ try {
     await page.waitForTimeout(300);
     await press('again');
     await until('playing');
-    check('重新開始從頭來過', await page.evaluate(() => __trial.world.t < 1 && __trial.world.course.shards === 0 && __trial.world.shards.length === 8));
+    check('重新開始從頭來過', await page.evaluate(() => __trial.world.t < 1 && __trial.world.course.shards === 0 && __trial.world.course.part === 0));
   } else {
     await cues();
     const one = await finish('w1-1', 'play');

@@ -44,8 +44,26 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  # 先把網頁包好上傳，和測試同時做。上傳完馬上發佈，有時會查不到檔案，所以分成兩步；
+  # 檔名帶第幾次執行，重跑時才不會有兩份同名的
+  pack:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      name: github-pages-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: web
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          name: github-pages-${{ github.run_attempt }}
+          path: web
+
+  # 測試全部通過才發佈
   pages:
-    needs: test
+    needs: [test, pack]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -56,12 +74,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          sparse-checkout: web
-      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
-        with:
-          path: web
       - id: deploy
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        with:
+          artifact_name: ${{ needs.pack.outputs.name }}

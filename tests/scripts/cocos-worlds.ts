@@ -311,7 +311,7 @@ await visit('全部過關', { progress: levelsDone(all, { version: 4, bosses: 3,
 
   await t.T((q) => {
     // 只加資料：世界列表和世界頁都不用改程式
-    for (let no = 3; no <= 12; no++) q.worlds.push({ ...q.worlds[no % 2], no, ...(no === 12 ? { levels: q.worlds[0].levels.slice(0, 9) } : {}) });
+    for (let no = 3; no <= 12; no++) q.worlds.push({ ...q.worlds[no % 2], no, ...(no === 12 ? { levels: q.worlds[0].levels.slice(0, 9).map((l: W) => ({ ...l, id: `w12-${l.no}`, world: 12 })) } : {}) });
     for (const l of Object.values(q.words) as W[]) for (let i = 2; i < 12; i++) l.table.worlds.push(l.table.worlds[i % 2]);
   });
   await t.to('worlds', 'worlds');

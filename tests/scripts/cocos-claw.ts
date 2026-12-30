@@ -46,7 +46,11 @@ const hold = async (dx: number, dy: number): Promise<void> => {
     await g.f.down(x, y);
     await g.f.move(x + dx * 60, y + dy * 60);
   } else {
-    const at = await T((t) => t.at(t.world.player.x, t.world.player.y));
+    const at = await T((t) => {
+      const { field, scale } = t.layout;
+      const { x, y } = t.world.player;
+      return { x: field.x + x * scale, y: field.y + y * scale };
+    });
     await g.page.mouse.move(at.x + dx * 120, at.y + dy * 120);
     await g.page.mouse.down();
   }

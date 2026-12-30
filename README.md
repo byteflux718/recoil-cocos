@@ -5,6 +5,7 @@
 - `web/`：打包好的網頁版。試玩網址放的就是這個資料夾。
 - `ci/e2e.mjs`：打開網頁版，用真的觸控或滑鼠走過選單、打完前兩關。`ci/kit.mjs`、`ci/route.mjs` 是它用到的工具。
 - `.github/workflows/build.yml`：測試過了才發佈到 GitHub Pages。
+- `tests/`、`.github/workflows/tests.yml`：完整的測試，手動觸發，見 `tests/README.md`。測試包在 Release「test-packs」。
 
 新的原始碼不放在這裡。`assets/`、`platform/`、`settings/`、`tools/` 和 `ci/` 裡的其他檔案是第三輪試驗留下的舊版本，不會再更新，也和現在的 `web/` 對不上。
 

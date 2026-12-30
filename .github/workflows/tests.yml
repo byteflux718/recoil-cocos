@@ -1,0 +1,122 @@
+# 用免費的標準電腦測試打包好的遊戲。只能手動觸發；測試程式在 tests/，測試包是 Release「test-packs」的附件。
+# 這裡沒有遊戲原始碼，也不用任何密鑰。
+name: 測試
+run-name: 測試 ${{ inputs.pack }} ${{ inputs.only || '全部' }}
+on:
+  workflow_dispatch:
+    inputs:
+      pack:
+        description: 測試包的檔名
+        required: true
+      sha256:
+        description: 測試包的 sha256
+        required: true
+      only:
+        description: 只跑名字符合的（正規表示式），空白是全部
+        default: ''
+      machines:
+        description: 最多幾台
+        default: '20'
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.run_id }}
+env:
+  ONLY: ${{ inputs.only }}
+  MACHINES: ${{ inputs.machines }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: tests
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - id: plan
+        working-directory: tests
+        run: node scripts/cocos-shard.ts plan
+
+  run:
+    needs: plan
+    name: 第 ${{ matrix.shard }} 台
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: tests
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: tests
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: 拿測試包
+        env:
+          PACK: ${{ inputs.pack }}
+          SHA: ${{ inputs.sha256 }}
+        run: |
+          curl -fsSL --retry 3 -o pack.tgz "https://github.com/$GITHUB_REPOSITORY/releases/download/test-packs/$PACK"
+          echo "$SHA  pack.tgz" | sha256sum -c -
+          mkdir packs && tar -xzf pack.tgz -C packs
+      - name: 安裝瀏覽器和中文字型
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium webkit
+          sudo apt-get install -y -q fonts-noto-cjk
+      - name: 測試
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: node scripts/cocos-shard.ts run
+      - name: 留下結果、操作紀錄和截圖
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: part-${{ matrix.shard }}
+          path: |
+            tests/results/
+            tests/artifacts/cocos/
+          if-no-files-found: error
+          retention-days: 7
+
+  # 少一項、沒過一項，整次都算失敗
+  sum:
+    needs: [plan, run]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: tests
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: part-*
+          merge-multiple: true
+          path: tests
+      - working-directory: tests
+        run: node scripts/cocos-shard.ts sum
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: times
+          path: tests/times.json
+          if-no-files-found: ignore
+          retention-days: 7

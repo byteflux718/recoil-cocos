@@ -1,5 +1,6 @@
 // 抖音的聲音：在各種功能很少的假環境裡玩真的遊戲，確認音樂播得出來、開關有效、切到背景會停、回來會恢復。
-// 假環境見 douyin.mjs。用法：node sound.mjs <網頁版資料夾> <chromium|webkit> [第幾份/共幾份] [只跑這個名字]
+// 假環境見 douyin.mjs。環境變數 MUSIC=<抖音包>：音樂檔從那裡拿，沒給就用專案裡的。用法：node sound.mjs <網頁版資料夾> <chromium|webkit> [第幾份/共幾份] [只跑這個名字]
+import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { douyin } from './douyin.mjs';
@@ -30,7 +31,9 @@ const CASES = [
 const [part, parts] = share.split('/').map(Number);
 const list = CASES.filter(([name], i) => (only ? name === only : i % parts === part - 1));
 let failed = 0;
-const root = join(dirname(fileURLToPath(import.meta.url)), '..', 'platform/bytedance-mini-game');
+const root = process.env.MUSIC ?? join(dirname(fileURLToPath(import.meta.url)), '..', 'platform/bytedance-mini-game');
+// 少了檔案要馬上說，不然每一項都會等到時間到才沒過
+if (!existsSync(join(root, 'audio/battle.mp3'))) throw new Error(`${root} 裡沒有音樂檔`);
 const site = await serve(dir, root);
 const browser = await launch(engine);
 const T = Date.now();

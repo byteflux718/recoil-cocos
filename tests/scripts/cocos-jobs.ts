@@ -55,7 +55,7 @@ export const packJobs = (web: string, release: string, wx: string, tt: string): 
   ...ENGINES.flatMap((e): Item[] => [
     [`滑鼠兩鍵 ${e}`, `node scripts/cocos-mouse.ts ${web} ${e}`],
     ...['390x844', '844x390', 'desktop'].map((v, i): Item => [`載入接首頁 ${e} ${v}`, `node scripts/cocos-join.ts ${web} ${e} ${v} ${i % 2 ? 'hans' : 'hant'} ${i % 2 ? 'slow' : 'fast'}`]),
-    ...[1, 2].map((n): Item => [`抖音聲音 ${e} ${n}/2`, `NODRAW=1 node cocos/ci/sound.mjs ${web} ${e} ${n}/2`]),
+    ...[1, 2].map((n): Item => [`抖音聲音 ${e} ${n}/2`, `NODRAW=1 MUSIC=${tt} node cocos/ci/sound.mjs ${web} ${e} ${n}/2`]),
     [`微信包 ${e}`, `node cocos/ci/pack.mjs ${wx} wx ${OUT}`],
     [`抖音包 ${e}`, `node cocos/ci/pack.mjs ${tt} tt ${OUT}`],
   ]).filter(([name]) => !/包 webkit/.test(name)),

@@ -40,7 +40,7 @@ const kept = async () => JSON.parse((await saved('progress'))!) as W;
 const has = async (w: string) => (await words()).some((q) => q.replaceAll('\n', '').includes(w));
 const say = (await run((l) => { const { pair, codex } = (window as W).__trial.words[l].table; return { pair: Object.fromEntries(Object.entries(pair).map(([k, v]: W) => [k, v[0]])), joined: codex.joined(''), news: codex.news('', 0), unknown: codex.unknown, made: codex.made(1), before: '' }; }, lang)) as { pair: Record<PairId, string>; joined: string; news: string; unknown: string; made: string };
 const KINDS = ['foe', 'card', 'pair', 'ship'] as const;
-const ITEMS = { foe: ['seeker', 'gunner', 'splitter', 'mini', 'boss'], card: ['scatter', 'ricochet', 'tail', 'ram', 'trail', 'mine', 'brake', 'cannon', 'seek', 'hull'], pair: PAIR_IDS, ship: ['comet', 'puck', 'flare', 'hammer'] };
+const ITEMS = { foe: ['seeker', 'gunner', 'splitter', 'mini', 'boss', 'claw'], card: ['scatter', 'ricochet', 'tail', 'ram', 'trail', 'mine', 'brake', 'cannon', 'seek', 'hull'], pair: PAIR_IDS, ship: ['comet', 'puck', 'flare', 'hammer'] };
 /** 首頁的圖鑑鈕上有沒有標記；換船鈕也有自己的 */
 const marks = () => T((t) => t.shows('news', 'button:codex'));
 const open = async () => {
@@ -290,7 +290,7 @@ try {
   } else if (part === 'play') {
     // 裝置上的檔案等下一次存檔才會換成新格式，這裡看讀進來的
     const p = await T((t) => ({ codex: t.saved.codex, best: t.saved.best }));
-    check('舊存檔補上確定遇過的敵人，而且不標新', ['seeker', 'gunner', 'splitter', 'mini'].every((k) => p.codex.includes(`foe-${k}`)) && !p.codex.some((k: string) => /boss|card|pair/.test(k)) && !(await marks()), p.codex);
+    check('舊存檔補上確定遇過的敵人，而且不標新', ['seeker', 'gunner', 'splitter', 'mini'].every((k) => p.codex.includes(`foe-${k}`)) && !p.codex.some((k: string) => /boss|claw|card|pair/.test(k)) && !(await marks()), p.codex);
     check('舊的最高分還在', (await words()).some((w) => /1,200/.test(w)) && p.best[4] === 1200);
     await look('首頁', 'home-old');
     // 真的按「挑戰模式」、真的點卡片

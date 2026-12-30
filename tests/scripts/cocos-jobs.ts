@@ -27,8 +27,11 @@ export const packJobs = (web: string, release: string, wx: string, tt: string): 
   ...[['網頁', web], ['微信包', wx], ['抖音包', tt]].flatMap(([n, dir], k) => SHIPS.flatMap((ship, i) => ['1,3,4', '6,7'].map((part): Item =>
     [`分段 ${n} ${ship} ${part}`, `node scripts/cocos-levels.ts ${dir} ${k ? 'chromium' : ENGINES[i % 2]} ${k ? VIEWS[((i + k) % 2) * 2] : VIEWS[i]} ${part} ${i % 2 ? 'hans' : 'hant'} ${ship}`]))),
   // 第二世界：三個平台、四艘船；世界列表、解鎖、還沒做好的關卡
-  ...[['網頁', web], ['微信包', wx], ['抖音包', tt]].flatMap(([n, dir], k) => SHIPS.flatMap((ship, i) => ['2-1,2-2,2-3', '2-4,2-5,2-6', '2-7,2-8,2-9'].map((part, j): Item =>
+  ...[['網頁', web], ['微信包', wx], ['抖音包', tt]].flatMap(([n, dir], k) => SHIPS.flatMap((ship, i) => ['2-1,2-2,2-3', '2-4,2-5,2-6', '2-7,2-8,2-9', '2-10'].map((part, j): Item =>
     [`第二世界 ${n} ${ship} ${part}`, `node scripts/cocos-levels.ts ${dir} ${k ? 'chromium' : ENGINES[(i + j) % 2]} ${k ? VIEWS[((i + j + k) % 2) * 2] : VIEWS[(i + j) % 4]} ${part} ${(i + j) % 2 ? 'hans' : 'hant'} ${ship}`]))),
+  // 第二世界的頭目：每一招都看過，被抓、掙脫、掉洞、獎品、大獎時間；分兩半
+  ...['a', 'b'].flatMap((half) => [...mix((e, v, l): Item => [`夾娃娃機 ${half} ${e} ${v}`, `node scripts/cocos-claw.ts ${web} ${e} ${v} ${l} ${half}`]),
+    ...[['微信', wx], ['抖音', tt]].map(([n, dir]): Item => [`夾娃娃機 ${half} ${n}包`, `node scripts/cocos-claw.ts ${dir} chromium 390x844 hans ${half}`])]),
   ...mix((e, v, l): Item => [`世界列表 ${e} ${v}`, `node scripts/cocos-worlds.ts ${web} ${e} ${v} ${l}`]),
   ...[['webkit', 'iphone'], ['chromium', 'android']].map(([e, v]): Item => [`世界列表 ${v}`, `node scripts/cocos-worlds.ts ${web} ${e} ${v} hans`]),
   ...[['微信', wx], ['抖音', tt]].map(([n, dir]): Item => [`世界列表 ${n}包`, `node scripts/cocos-worlds.ts ${dir} chromium 390x844 hans`]),

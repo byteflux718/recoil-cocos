@@ -235,16 +235,10 @@ await visit('舊存檔', { progress: old }, async (g, t) => {
   await t.to('world2', 'map', 70);
   if (await t.toast('opened')) await t.aside('第二世界剛開');
   const b = await t.buttons();
-  check('第二世界九關能看、第 10 關準備中', second.levels.length === 9 && b.filter((q) => q.startsWith('level')).length === second.levels.length && b.filter((q) => q.startsWith('soon')).length === second.total - second.levels.length);
+  check('第二世界：做好的都看得到，沒做好的寫準備中', b.filter((q) => q.startsWith('level')).length === second.levels.length && b.filter((q) => q.startsWith('soon')).length === second.total - second.levels.length);
   await t.frames(300, true);
   await t.look('第二世界', 'map2');
   await t.path('第二世界');
-  for (let n = second.levels.length + 1; n <= second.total; n++) {
-    await t.press(`soon${n}`);
-    await t.frames(20, true);
-    if ((await t.phase()) !== 'map' || !(await t.toast('later'))) check(`第 2-${n} 關點不進去，會說還在做`, false, await t.phase());
-  }
-  check('準備中的關卡都點不進去，會說還在做', (await t.phase()) === 'map');
   await t.press('level2');
   await t.frames(20, true);
   check('第 2-2 關還鎖著', (await t.phase()) === 'map');
@@ -311,13 +305,13 @@ await visit('全部過關', { progress: levelsDone(all, { version: 4, bosses: 3,
   await t.path('世界頁');
   await t.to('back', 'worlds');
   const [a, b] = [await t.card('world1'), await t.card('world2')];
-  check('第一世界已完成，第二世界等新關卡', a.includes(await t.say('done')) && b.includes(await t.say('waiting')) && b.includes(stars(second.levels.length, second)), [a, b]);
+  check('第一世界已完成；第二世界十關都做好就是已完成，不然寫等新關卡', a.includes(await t.say('done')) && b.includes(await t.say(second.levels.length === second.total ? 'done' : 'waiting')) && b.includes(stars(second.levels.length, second)), [a, b]);
   await t.look('世界列表', 'all-list');
   await t.to('back', 'title');
 
   await t.T((q) => {
     // 只加資料：世界列表和世界頁都不用改程式
-    for (let no = 3; no <= 12; no++) q.worlds.push({ ...q.worlds[no % 2], no });
+    for (let no = 3; no <= 12; no++) q.worlds.push({ ...q.worlds[no % 2], no, ...(no === 12 ? { levels: q.worlds[0].levels.slice(0, 9) } : {}) });
     for (const l of Object.values(q.words) as W[]) for (let i = 2; i < 12; i++) l.table.worlds.push(l.table.worlds[i % 2]);
   });
   await t.to('worlds', 'worlds');
@@ -344,6 +338,13 @@ await visit('全部過關', { progress: levelsDone(all, { version: 4, bosses: 3,
   await t.look('捲到底', 'end');
   await t.to('world12', 'map');
   check('捲過之後點得準：打開最後一個', (await t.words()).some((w) => /12/.test(w)));
+  // 這個世界只做好九關
+  await t.look('有關卡還沒做好', 'soon');
+  await t.path('有關卡還沒做好');
+  check('第 10 關寫準備中', (await t.buttons()).filter((b) => b.startsWith('level')).length === 9 && (await t.buttons()).includes('soon10'));
+  await t.press('soon10');
+  await t.frames(20, true);
+  check('準備中的關卡點不進去，會說還在做', (await t.phase()) === 'map' && (await t.toast('later')));
   await t.to('back', 'worlds');
   // 滾輪
   if (!g.touch) {

@@ -73,9 +73,15 @@ jobs:
           echo "$SHA  pack.tgz" | sha256sum -c -
           mkdir packs && tar -xzf pack.tgz -C packs
       - name: 安裝瀏覽器和中文字型
+        timeout-minutes: 12
+        # 下載偶爾會停住不動（2026-12-30 遇過一次，卡了 15 分鐘）：三分半沒裝好就再裝一次。只有安裝會重試，測試不會
         run: |
           npm ci
-          npx playwright install --with-deps chromium webkit
+          for i in 1 2 3; do
+            timeout 210 npx playwright install --with-deps chromium webkit && break
+            [ $i != 3 ]
+            sudo pkill apt-get || true
+          done
           sudo apt-get install -y -q fonts-noto-cjk
       - name: 測試
         env:

@@ -111,19 +111,20 @@ async function swift(page) {
 export async function finger(page, engine) {
   if (engine === 'chromium') {
     const cdp = await page.context().newCDPSession(page);
-    const send = (type) => (x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
-    return { down: send('touchStart'), move: send('touchMove'), up: send('touchEnd') };
+    const send = (type) => (x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: /End|Cancel/.test(type) ? [] : [{ x, y, id: 1 }] });
+    return { down: send('touchStart'), move: send('touchMove'), up: send('touchEnd'), cancel: send('touchCancel') };
   }
   const send = (type) => (x, y) => page.evaluate(([kind, px, py]) => {
     const el = document.getElementById('GameCanvas') ?? document.querySelector('canvas');
     const w = window;
     // 電腦版 WebKit 不給網頁建立 Touch，所以用一般事件帶上同樣的欄位
-    const t = kind === 'touchend' ? w.lastTouch : { identifier: 7, target: el, clientX: px, clientY: py, pageX: px, pageY: py, screenX: px, screenY: py, force: 1 };
+    const over = kind === 'touchend' || kind === 'touchcancel';
+    const t = over ? w.lastTouch : { identifier: 7, target: el, clientX: px, clientY: py, pageX: px, pageY: py, screenX: px, screenY: py, force: 1 };
     w.lastTouch = t;
-    const on = kind === 'touchend' ? [] : [t];
+    const on = over ? [] : [t];
     el.dispatchEvent(Object.assign(new Event(kind, { bubbles: true, cancelable: true }), { changedTouches: [t], touches: on, targetTouches: on }));
   }, [type, x, y]);
-  return { down: send('touchstart'), move: send('touchmove'), up: send('touchend') };
+  return { down: send('touchstart'), move: send('touchmove'), up: send('touchend'), cancel: send('touchcancel') };
 }
 
 /** 照按鈕的代號操作遊戲。代號和語言無關，見 view/kit.ts 的 Button */
@@ -156,7 +157,15 @@ export async function hands(page, engine, touch, fail = async () => {}) {
     await fail('stuck').catch(() => {});
     throw new Error(`等不到「${p}」：${await state()}`);
   });
-  return { f, tap, button, press, until, state };
+  /** 從首頁走到第 n 世界的世界頁 */
+  const toMap = async (n = 1) => {
+    await press('worlds');
+    await until('worlds');
+    await page.waitForTimeout(500);
+    await press(`world${n}`);
+    await until('map');
+  };
+  return { f, tap, button, press, until, toMap, state };
 }
 
 /**
@@ -203,8 +212,9 @@ export const inspect = (page) => page.evaluate(() => {
   for (const l of Object.values(__trial.words)) read(l.table.self);
   for (const b of words) {
     const odd = Array.from(b.text).filter((c) => /[\u3000-\u303f\u3400-\u9fff\uff00-\uffef“”]/.test(c) && !known.has(c));
-    // 管理員模式自己的字不在語言表裡，正式版才能完全拿掉
-    if (odd.length && !/^(管理[員员]|全部[關关]卡|直接[過过]|下一[階阶]|[開开關关][著着]$)/.test(b.text)) bad.push(`不在語言表：${b.text}（${odd.join('')}）`);
+    // 管理員模式自己的字不在語言表裡，正式版才能完全拿掉；但也要是目前的語言
+    const own = __trial.lang === 'hans' ? /^(管理员|全部关卡|直接过|下一阶|[开关]着$)/ : /^(管理員|全部關卡|直接過|下一階|[開關]著$)/;
+    if (odd.length && !own.test(b.text)) bad.push(`不在語言表：${b.text}（${odd.join('')}）`);
   }
   return bad;
 });

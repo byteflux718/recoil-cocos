@@ -54,7 +54,7 @@ try {
   const cues = () => page.evaluate(() => __cues.splice(0).map((c) => c[0]));
   const shot = (tag) => page.screenshot({ path: `${out}/cocos-${name}-${tag}.png` });
   const phase = () => page.evaluate(() => __trial.phase);
-  const { f, press, until, state } = await hands(page, engine, touch, shot);
+  const { f, press, until, toMap, state } = await hands(page, engine, touch, shot);
   const boxes = async () => (await page.evaluate(() => __trial.boxes())).filter((b) => b.w > 0);
   /** 等到畫面上出現這段字 */
   const says = (part) => page.waitForFunction((t) => __trial.boxes().some((b) => b.layer === 'toast' && b.text.includes(t)), part, { timeout: 5000 }).then(() => true, () => false);
@@ -108,42 +108,60 @@ try {
   await cues();
 
   // ---------- 地圖 ----------
-  await press('play');
-  await until('map');
-  check('點「闖關」有按鈕聲', (await cues()).includes('ui'));
-  if (menu) {
-    await layout('地圖');
+  if (!menu) {
+    // 「闖關」直接打開下一個還沒過的關卡，返回就是首頁
+    await press('play');
+    await until('brief');
+    check('點「闖關」有按鈕聲，直接到第 1-1 關的說明', (await cues()).includes('ui') && (await page.evaluate(() => __trial.level)) === 'w1-1');
+  } else {
+    await press('play');
+    await until('brief');
+    await page.waitForTimeout(600);
+    await press('back');
+    await until('title');
+    await page.waitForTimeout(600);
+    check('從首頁打開的說明，返回還是首頁，按鈕都在', (await boxes()).some((b) => b.text === 'play'));
+    await press('worlds');
+    await until('worlds');
+    await layout('世界列表');
+    await shot('worlds');
+    await press('world2-locked');
+    check('第二世界還鎖著，會說要先打倒頭目', (await says(await page.evaluate(() => __trial.words[__trial.lang].table.map.unlock(1)))) && (await phase()) === 'worlds');
+    await press('world1');
+    await until('map');
+    await layout('世界頁');
     await shot('map');
-    check('地圖十關都在，一開始 0 顆星', (await boxes()).filter((b) => /^level\d/.test(b.text)).length === 10 && (await star()) === '★ 0 / 30');
+    check('地圖十關都在，一開始 0 顆星', (await boxes()).filter((b) => /^level\d/.test(b.text)).length === 10 && (await star()) === '★ 0 / 30', await star());
     for (const n of [2, 3]) {
       await press(`level${n}`);
       check(`第 ${n} 關還鎖著，會說要先過第 ${n - 1} 關`, (await says(await need(n - 1))) && (await phase()) === 'map');
       await page.waitForTimeout(300);
     }
-    // 拖曳可以捲動，而且不會誤點
-    const scroll = () => page.evaluate(() => __trial.boxes().find((b) => b.text === 'level1').y + __trial.boxes().find((b) => b.text === 'level1').x);
-    const from = await scroll();
-    if (view !== 'desktop') {
-      const [a, b] = height > width ? [[width * 0.5, height * 0.7], [width * 0.5, height * 0.35]] : [[width * 0.7, height * 0.8], [width * 0.35, height * 0.8]];
-      await f.down(...a);
-      for (let i = 1; i <= 6; i++) await f.move(a[0] + ((b[0] - a[0]) * i) / 6, a[1] + ((b[1] - a[1]) * i) / 6);
-      await f.up(...b);
-      await page.waitForTimeout(300);
-      check('地圖可以拖曳捲動', (await scroll()) < from - 60 && (await phase()) === 'map');
-      await page.waitForTimeout(900);
+    // 按在關卡上拖開再放手，不算點
+    if (touch) {
+      const b = (await boxes()).find((q) => q.text === 'level1');
+      const [x, y] = [b.x + b.w / 2, b.y + b.h / 2];
+      await f.down(x, y);
+      for (let i = 1; i <= 6; i++) await f.move(x + i * 3, y + i * 2);
+      await f.up(x + 18, y + 12);
+      await page.waitForTimeout(500);
+      check('在關卡上滑動不會誤點', (await phase()) === 'map');
     }
-    await press('home');
+    await press('back');
+    await until('worlds');
+    await page.waitForTimeout(500);
+    await press('back');
     await until('title');
     // 按鈕進場時位置還在動，慢的電腦會按空
     await page.waitForTimeout(500);
-    await press('play');
-    await until('map');
+    await toMap();
+    await page.waitForTimeout(500);
+    await press('level1');
+    await until('brief');
   }
   await page.waitForTimeout(500);
 
   // ---------- 說明 ----------
-  await press('level1');
-  await until('brief');
   if (menu) {
     await layout('第 1 關說明');
     await shot('brief');

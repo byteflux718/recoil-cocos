@@ -36,7 +36,8 @@ const look = async (where: string, tag: string): Promise<void> => {
 };
 /** 走到頭目換成這一招，再多走幾格 */
 const wait = async (want: string, more = 0, most = 700): Promise<boolean> => {
-  for (let i = 0; i < most && (await mode()) !== want; i += 2) await g.frames(2);
+  // 牠已經倒下就不等了，結局只演幾秒
+  for (let i = 0; i < most && ![want, 'none'].includes(await mode()); i += 2) await g.frames(2);
   const ok = (await mode()) === want;
   if (more) await g.frames(more, true);
   return ok;
@@ -334,8 +335,11 @@ async function second(): Promise<void> {
     if ((await mode()) !== 'none') await feed();
   }
   check('嘴巴張開時丟進去就過關', (await mode()) === 'none');
+  check('結局正在演', await T((t) => t.phase === 'playing' && t.field.fx.fall !== null));
+  // 大字從大縮到剛好，停下來才量
+  await g.frames(26, true);
   await look('吞下去', '33-gulp');
-  await g.frames(80, true);
+  await g.frames(54, true);
   await look('小魚游出來', '34-fry');
   await g.frames(70, true);
   await look('整片海亮起來', '35-dawn');

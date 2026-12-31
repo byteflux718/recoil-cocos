@@ -102,7 +102,7 @@ try {
       if (part === 1) {
         // 一直開火時量同一個位置：規則上怎麼不會閃在 test/deep.test.ts，這裡看真的畫面
         // 船每次放回原位：後座力推著走的話，量到的是背景換了，不是光在閃
-        const seen: number[] = [];
+        const seen: number[][] = [];
         const home = await player();
         for (let i = 0; i < 8; i++) {
           if (windup) {
@@ -112,13 +112,13 @@ try {
           }
           await g.run(([a, b]) => Object.assign((window as W).__trial.world.player, { x: a, y: b, px: a, py: b, vx: 0, vy: 0 }), home);
           await g.frames(3, true);
-          // 火舌自己的火星一直在變，只量一點會把火星當成閃：橫著量五點取中間那一個
+          // 橫著量五點：光在閃的話五點會一起變，只變一兩點的是子彈和火星經過
           const [ax, ay] = await ahead();
-          const row = await bright([-70, -35, 0, 35, 70].map((d) => [ax - Math.sin(aim) * d, ay + Math.cos(aim) * d] as const));
-          seen.push(row.sort((p, q) => p - q)[2]!);
+          seen.push(await bright([-70, -35, 0, 35, 70].map((d) => [ax - Math.sin(aim) * d, ay + Math.cos(aim) * d] as const)));
         }
-        const swing = seen.filter((v, i) => i > 0 && Math.abs(v - seen[i - 1]!) > 0.1).length;
-        check(`${code}：一直開火時不會閃`, swing <= 2, seen.map((v) => v.toFixed(2)).join(' '));
+        const change = (a: number[], b: number[]): number => a.map((v, k) => Math.abs(v - b[k]!)).sort((p, q) => p - q)[2]!;
+        const swing = seen.filter((v, i) => i > 0 && change(v, seen[i - 1]!) > 0.06).length;
+        check(`${code}：一直開火時不會閃`, swing <= 1, seen.map((v) => v.map((q) => q.toFixed(2)).join('/')).join(' '));
       }
       if (!windup) await release();
       await g.frames(70, true);

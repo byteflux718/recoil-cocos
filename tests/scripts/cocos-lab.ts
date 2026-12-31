@@ -17,7 +17,7 @@ export const replayIn = (page: Page, what: { level?: string; endless?: { seed: n
   for (const [n, aim, keys] of o.log as [number, number, number][]) {
     if (n === -1) L.choose(w, aim);
     else for (let i = 0; i < n; i++) {
-      L.step(w, { aim, fire: (keys & 1) > 0, heavy: (keys & 2) > 0, cancel: (keys & 4) > 0 }, L.STEP);
+      L.step(w, { aim, fire: (keys & 1) > 0, heavy: (keys & 2) > 0, cancel: (keys & 4) > 0, tall: (keys & 8) > 0 }, L.STEP);
       for (const e of w.events) if (e.type === 'tune') seen[e.what] = (seen[e.what] ?? 0) + 1;
     }
   }

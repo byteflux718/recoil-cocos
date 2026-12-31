@@ -156,6 +156,8 @@ try {
           if (goal.kind === 'survive') w.course.t = Math.max(w.course.t, parts[w.course.part].until ?? goal.seconds);
           if (goal.kind === 'escort') Object.assign(w.course.cargo, { s: w.course.cargo.s + 30, brave: 1 });
           if (goal.kind !== 'exit') return false;
+          // 坐在泡泡裡的話，每格都會被拉回泡泡
+          delete w.player.bubble;
           const [ex, ey] = parts[w.course.part].exit ?? [goal.x, goal.y];
           Object.assign(w.player, { x: gem?.x ?? ex, y: gem?.y ?? ey, px: gem?.x ?? ex, py: gem?.y ?? ey, vx: 0, vy: 0, invuln: 1 });
           return false;

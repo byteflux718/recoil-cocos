@@ -169,6 +169,19 @@ export async function rig({ dir, engine, view, lang = 'hant', store = {}, script
     const dark = !!w.course?.level.dark;
     for (const k of ['dark', 'giant', 'memo', 'beacon', 'bubbles', 'eyes', 'reef']) if (layers.has(k) && layers.get(k).active !== dark && !(dark && k === 'memo')) bad.push(`${k}：${dark ? '不見了' : '還留在畫面上'}`);
     if (dark && layers.has('reef')) same('水母', layers.get('reef').children.find((n: W) => n.name === 'swarm').children.filter((n: W) => n.active).length, w.terrain?.jellies.length ?? 0);
+    // 塗鴉本：上一段的東西收走了，這一段的都在
+    const c = w.crayon;
+    const paper = field.paper?.root;
+    if (paper && paper.active !== Boolean(c)) bad.push(`塗鴉本：${c ? '不見了' : '還留在畫面上'}`);
+    if (paper && c) {
+      const on = (n: W): number => n.children.filter((q: W) => q.active).length;
+      const node = (a: string, b: string): W => paper.children.find((n: W) => n.name === a).children.find((n: W) => n.name === b);
+      const here = (list: W[]): W[] => list.filter(({ spec: { during: d } }) => !d || (w.course.part + 1 >= d[0] && w.course.part + 1 <= d[1]));
+      same('著色的圖', on(node('under', 'shapes')), here(c.pictures).length);
+      const kid = w.course.level.goal.kid ? 1 + (w.course.cargo ? 1 : 0) : 0;
+      same('塗鴉本的東西', on(node('over', 'stickers')), here(c.mails).reduce((n: number, m: W) => n + (m.state === 'home' ? 1 : 2), 0) + here(c.pens).reduce((n: number, q: W) => n + q.spec.cats.length + q.spec.dogs.length, 0) + here(c.bottles).length + kid);
+      same('著色的格子', on(node('under', 'scribs')), here(c.pictures).filter((q: W) => q.t < 0).reduce((n: number, q: W) => n + q.age.filter((a: number) => a >= 0).length, 0));
+    }
     return bad;
    };
    let first = n ? [] : look();

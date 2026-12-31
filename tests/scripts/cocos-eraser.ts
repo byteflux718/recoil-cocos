@@ -39,8 +39,8 @@ const wait = async (want: string | string[], more = 0, most = 700): Promise<bool
   const list = [want].flat();
   // 牠已經倒下就不等了，結局只演幾秒
   for (let i = 0; i < most && ![...list, 'none'].includes(await mode()); i += 2) {
-    // 等的時候沒有人在操作，不要讓船被打壞
-    await g.run(() => { const p = (window as W).__trial.world.player; if (p.hp > 0) p.hp = p.maxHp; });
+    // 等的時候沒有人在操作，不要讓船被打壞。轉場會補血，要看補了多少，就不幫忙
+    if (!list.includes('change')) await g.run(() => { const p = (window as W).__trial.world.player; if (p.hp > 0) p.hp = p.maxHp; });
     await g.frames(2);
   }
   const ok = list.includes(await mode());

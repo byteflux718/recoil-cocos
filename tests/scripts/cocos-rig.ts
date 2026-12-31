@@ -112,7 +112,7 @@ export async function rig({ dir, engine, view, lang = 'hant', store = {}, script
     keep ??= (await run(() => (window as W).__trial.boxes().filter((b: W) => b.name === 'button' && b.w > 0).map((b: W) => ({ x: b.x, y: b.y, w: b.w, h: b.h })))) as NonNullable<typeof keep>;
     const bad = (x: number, y: number): boolean => x < 4 || x > width - 4 || y < 4 || y > height - 4 || keep!.some((b) => x > b.x - 8 && x < b.x + b.w + 8 && y > b.y - 8 && y < b.y + b.h + 8);
     let far = 600;
-    while (far > 40 && bad(at.x + dx * far, at.y + dy * far)) far -= 10;
+    while (far > 14 && bad(at.x + dx * far, at.y + dy * far)) far -= far > 50 ? 10 : 3;
     return [at.x + dx * far, at.y + dy * far];
   };
   /** 走到某一頁，動畫也播完 */

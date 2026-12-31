@@ -101,13 +101,16 @@ try {
       check(`${code} 第 ${part} 段：開槍的方向變亮`, lit > front * 1.5 || front > 0.1, `${front.toFixed(3)} → ${lit.toFixed(3)}`);
       if (part === 1) {
         // 一直開火時量同一個位置：規則上怎麼不會閃在 test/deep.test.ts，這裡看真的畫面
+        // 船每次放回原位：後座力推著走的話，量到的是背景換了，不是光在閃
         const seen: number[] = [];
+        const home = await player();
         for (let i = 0; i < 8; i++) {
           if (windup) {
             await press(s);
             await g.frames(24);
             await release();
           }
+          await g.run(([a, b]) => Object.assign((window as W).__trial.world.player, { x: a, y: b, px: a, py: b, vx: 0, vy: 0 }), home);
           await g.frames(3, true);
           // 火舌自己的火星一直在變，只量一點會把火星當成閃：橫著量五點取中間那一個
           const [ax, ay] = await ahead();

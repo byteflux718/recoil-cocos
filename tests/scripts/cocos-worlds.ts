@@ -414,7 +414,7 @@ await visit('全部過關', { progress: levelsDone(all, { version: 4, bosses: 3,
 await visit('管理員', { progress: levelsDone(2, { version: 4, bosses: 0 }), mode: '1' }, async (g, t) => {
   const before = await g.saved('progress');
   await t.to('worlds', 'worlds');
-  check('三個世界都開著，沒有「新開放」', (await t.buttons()).filter((b) => b.startsWith('world')).join() === 'world1,world2,world3' && !(await t.has(await t.say('fresh'))));
+  check('每個世界都開著，沒有「新開放」', (await t.buttons()).filter((b) => b.startsWith('world')).join() === worlds.map((w) => `world${w.no}`).join() && !(await t.has(await t.say('fresh'))));
   await t.look('世界列表');
   await t.to('world2', 'map');
   check('不會說開放了', !(await t.toast('opened')));

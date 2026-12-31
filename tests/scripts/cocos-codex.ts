@@ -40,7 +40,7 @@ const kept = async () => JSON.parse((await saved('progress'))!) as W;
 const has = async (w: string) => (await words()).some((q) => q.replaceAll('\n', '').includes(w));
 const say = (await run((l) => { const { pair, codex } = (window as W).__trial.words[l].table; return { pair: Object.fromEntries(Object.entries(pair).map(([k, v]: W) => [k, v[0]])), joined: codex.joined(''), news: codex.news('', 0), unknown: codex.unknown, made: codex.made(1), before: '' }; }, lang)) as { pair: Record<PairId, string>; joined: string; news: string; unknown: string; made: string };
 const KINDS = ['foe', 'card', 'pair', 'ship'] as const;
-const ITEMS = { foe: ['seeker', 'gunner', 'splitter', 'mini', 'moth', 'helm', 'boss', 'claw', 'angler'], card: ['scatter', 'ricochet', 'tail', 'ram', 'trail', 'mine', 'brake', 'cannon', 'seek', 'hull'], pair: PAIR_IDS, ship: ['comet', 'puck', 'flare', 'hammer'] };
+const ITEMS = { foe: ['seeker', 'gunner', 'splitter', 'mini', 'moth', 'helm', 'blot', 'snip', 'boss', 'claw', 'angler'], card: ['scatter', 'ricochet', 'tail', 'ram', 'trail', 'mine', 'brake', 'cannon', 'seek', 'hull'], pair: PAIR_IDS, ship: ['comet', 'puck', 'flare', 'hammer'] };
 /** 首頁的圖鑑鈕上有沒有標記；換船鈕也有自己的 */
 const marks = () => T((t) => t.shows('news', 'button:codex'));
 const open = async () => {

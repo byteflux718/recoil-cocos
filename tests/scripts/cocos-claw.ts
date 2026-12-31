@@ -31,6 +31,8 @@ const wait = async (want: string, more = 0, most = 700): Promise<boolean> => {
 };
 /** 畫面上的位置換成場地的：s 是離畫面中間多遠（右邊是正的），d 是離上緣多遠。直向時兩軸對調 */
 const spot = (s: number, d: number): Promise<[number, number]> => T(`(t) => { const w = t.world; return t.layout.flip ? [${d}, w.h / 2 + ${s}] : [w.w / 2 + ${s}, ${d}]; }` as never);
+/** 機台離畫面中間多遠 */
+const along = () => T((t) => (t.layout.flip ? t.world.boss.y - t.world.h / 2 : t.world.boss.x - t.world.w / 2)) as Promise<number>;
 /** 船放到這裡，補滿血，不會無敵 */
 const put = async (s: number, d: number): Promise<void> => {
   await g.run(([x, y]: W) => {
@@ -124,13 +126,21 @@ async function first(): Promise<void> {
   await look('提示', '04-lure');
 
   // 打機台、推娃娃：用真的手指
-  const chips = await T((t) => t.world.boss.hp / t.world.boss.boss.maxHp);
-  await put(0, 260);
+  await put(await along(), 260);
+  await g.run(() => { const b = (window as W).__trial.world.boss.boss; Object.assign(b, { mode: 'rest', t: 9, dur: 9 }); });
+  const life = await T((t) => t.world.boss.hp);
   await hold(0, -1);
   await g.frames(50, true);
-  await look('直接打機台', '05-chip');
+  await look('打到機台：旁邊的頭暈計漲起來', '05-chip');
+  check('打機台不扣血，頭暈會漲，說一句為什麼', (await T((t) => t.world.boss.hp)) === life && (await T((t) => t.world.boss.boss.claw.faint)) > 0.1 && (await advice('knock')));
+  await g.run(() => { const c = (window as W).__trial.world.boss.boss.claw; Object.assign(c, { faint: 0.82, struck: 0 }); });
+  await g.frames(3, true);
+  await look('快暈了', '05-near');
+  for (let i = 0; i < 40 && !(await T((t) => t.world.boss.boss.claw.faintT > 0)); i++) await g.frames(6, true);
+  await g.frames(8, true);
+  check('打滿就頭暈，說有什麼用', (await T((t) => t.world.boss.boss.claw.faintT)) > 0 && (await T((t) => t.world.boss.hp)) === life && (await advice('slow')));
+  await look('頭暈了', '05-dizzy');
   await free();
-  check('直接打機台只扣一點點', chips - (await T((t) => t.world.boss.hp / t.world.boss.boss.maxHp)) < 0.02);
   const was = await T((t) => { const b = t.world.boss.boss.claw.toys[0]; return [b.x, b.y] as [number, number]; });
   await g.run(() => { const { world: w } = (window as W).__trial; const b = w.boss.boss.claw.toys[0]; Object.assign(w.boss.boss, { mode: 'rest', t: 3, dur: 3 }); Object.assign(w.player, { x: b.x - 120, y: b.y, vx: 0, vy: 0 }); });
   // 場地的 x 變大，在直向的畫面是往下
@@ -231,6 +241,16 @@ async function second(): Promise<void> {
   await wait('coins', 30);
   await look('後半撒硬幣的預告', '24-coins');
   await wait('rest', 6);
+  // 後半打暈它：下一次比較好甩
+  await put(await along(), 260);
+  await g.run(() => { const b = (window as W).__trial.world.boss.boss; Object.assign(b, { t: 9, dur: 9 }); Object.assign(b.claw, { faint: 0.9, struck: 0, calm: 0 }); });
+  await hold(0, -1);
+  for (let i = 0; i < 40 && !(await T((t) => t.world.boss.boss.claw.faintT > 0)); i++) await g.frames(6, true);
+  await g.frames(8, true);
+  check('後半打暈它，說下一次比較好甩', (await T((t) => t.world.boss.boss.claw.faintT)) > 0 && (await advice('lean')));
+  await look('後半頭暈', '25-dizzy');
+  await free();
+  await g.run(() => { (window as W).__trial.world.boss.boss.t = 0.3; });
   await put(0, 400);
   await wait('aim', 50);
   await put(0, 400);

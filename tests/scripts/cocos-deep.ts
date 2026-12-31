@@ -78,10 +78,14 @@ try {
       // 往場地中央開槍：看得到最多東西
       const aim = Math.atan2(280 - y, 520 - x);
       const beside: [number, number] = [x + Math.cos(aim) * 52, y + Math.sin(aim) * 52];
-      const ahead: [number, number] = [x + Math.cos(aim) * 170, y + Math.sin(aim) * 170];
+      // 後座力會讓船往後退，所以每次都量「現在的船」前面一樣遠的地方
+      const ahead = async (): Promise<[number, number]> => {
+        const [px, py] = await player();
+        return [px + Math.cos(aim) * 170, py + Math.sin(aim) * 170];
+      };
       // 離船夠遠的幾個地方：可能剛好壓到按鈕、牆或寶石，所以取第二暗的
       const away = [100, 300, 520, 740, 940].flatMap((ax) => [70, 200, 330, 490].map((ay) => [ax, ay] as const)).filter(([ax, ay]) => Math.hypot(ax - x, ay - y) > 330);
-      const [near, front, ...rest] = (await bright([beside, ahead, ...away])) as [number, number, ...number[]];
+      const [near, front, ...rest] = (await bright([beside, await ahead(), ...away])) as [number, number, ...number[]];
       const far = rest.sort((a, b) => a - b)[1]!;
       check(`${code} 第 ${part} 段：沒照到的地方很暗，但不是全黑`, far > 0.006 && far < 0.12, far.toFixed(3));
       check(`${code} 第 ${part} 段：船旁邊看得到`, near > far * 1.6, `${near.toFixed(3)} 比 ${far.toFixed(3)}`);
@@ -93,7 +97,7 @@ try {
         await g.frames(8, true);
       }
       await shot(1);
-      const [lit] = (await bright([ahead])) as [number];
+      const [lit] = (await bright([await ahead()])) as [number];
       check(`${code} 第 ${part} 段：開槍的方向變亮`, lit > front * 1.5 || front > 0.1, `${front.toFixed(3)} → ${lit.toFixed(3)}`);
       if (part === 1) {
         // 一直開火時量同一個位置：規則上怎麼不會閃在 test/deep.test.ts，這裡看真的畫面
@@ -105,7 +109,10 @@ try {
             await release();
           }
           await g.frames(3, true);
-          seen.push(...(await bright([ahead])));
+          // 火舌自己的火星一直在變，只量一點會把火星當成閃：橫著量五點取中間那一個
+          const [ax, ay] = await ahead();
+          const row = await bright([-70, -35, 0, 35, 70].map((d) => [ax - Math.sin(aim) * d, ay + Math.cos(aim) * d] as const));
+          seen.push(row.sort((p, q) => p - q)[2]!);
         }
         const swing = seen.filter((v, i) => i > 0 && Math.abs(v - seen[i - 1]!) > 0.1).length;
         check(`${code}：一直開火時不會閃`, swing <= 2, seen.map((v) => v.toFixed(2)).join(' '));

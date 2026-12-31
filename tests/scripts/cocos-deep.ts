@@ -55,6 +55,19 @@ const bright = async (spots: readonly (readonly [number, number])[]): Promise<nu
   }, [png, at, g.width] as const) as Promise<number[]>;
 };
 const player = () => g.run(() => { const p = (window as W).__trial.world.player; return [p.x, p.y]; }) as Promise<[number, number]>;
+/** 先畫成一張圖再貼上去的那一層（洋流的水道、頭目場地的珊瑚）真的看得到：關掉它，這幾個地方的亮度要變 */
+const seen = async (layer: string, spots: readonly (readonly [number, number])[]): Promise<{ ok: boolean; most: string }> => {
+  const turn = (on: boolean) => g.run(([path, on]) => { const f = (window as W).__trial.field; (path === 'flows' ? f.ground.flows : f.deep.coral).node.active = on; }, [layer, on] as const);
+  const all = await bright(spots);
+  await turn(false);
+  await g.frames(1, true);
+  const none = await bright(spots);
+  await turn(true);
+  await g.frames(1, true);
+  // 有箭頭或魚剛好經過的一兩點也會變，所以看第三大的
+  const third = all.map((v, i) => Math.abs(v - none[i]!)).sort((a, b) => b - a)[2]!;
+  return { ok: third > 0.015, most: third.toFixed(4) };
+};
 /** 還在選卡就選第一張 */
 const pick = async () => {
   for (let i = 0; i < 4 && (await phase()) === 'picking'; i++) {
@@ -88,6 +101,11 @@ try {
       const [near, front, ...rest] = (await bright([beside, await ahead(), ...away])) as [number, number, ...number[]];
       const far = rest.sort((a, b) => a - b)[1]!;
       check(`${code} 第 ${part} 段：沒照到的地方很暗，但不是全黑`, far > 0.006 && far < 0.12, far.toFixed(3));
+      const streams = (await g.run(() => (window as W).__trial.world.terrain.flows.flatMap((f: W) => f.path.filter((_: W, i: number) => i % 4 === 2)))) as [number, number][];
+      if (streams.length) {
+        const { ok, most } = await seen('flows', streams);
+        check(`${code} 第 ${part} 段：洋流看得到，不是只有箭頭`, ok, most);
+      }
       check(`${code} 第 ${part} 段：船旁邊看得到`, near > far * 1.6, `${near.toFixed(3)} 比 ${far.toFixed(3)}`);
       const s = await g.run(([a, b]) => { const { toScreen } = (window as W).__trial; const [p, q] = [toScreen(0, 0), toScreen(...(b as [number, number]))]; void a; return Math.atan2(q.y - p.y, q.x - p.x); }, [0, [Math.cos(aim) * 100, Math.sin(aim) * 100]] as const) as number;
       await press(s);
@@ -155,6 +173,15 @@ try {
       const [after] = (await bright([back])) as [number];
       check('撿完碎片，大鯨魚醒來亮起來', after > 0.2, `${before.toFixed(3)} → ${after.toFixed(3)}`);
     }
+  }
+  // 同一關再進去一次：貼圖換過，還是要看得到
+  for (let i = 1; i <= 2; i++) {
+    await g.run((l) => (window as W).__trial.startLevel(l), 'w3-10');
+    await g.until('playing', 60);
+    await g.frames(30, true);
+    const edge = Array.from({ length: 20 }, (_, k) => [40 + k * 50, k % 2 ? 26 : 534] as const);
+    const { ok, most } = await seen('coral', edge);
+    check(`頭目場地第 ${i} 次進去：珊瑚看得到`, ok, most);
   }
   // 離開深海：黑暗和提示都要收掉，回來還在
   for (const id of ['w2-1', 'w3-1']) {

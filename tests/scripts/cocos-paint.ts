@@ -66,7 +66,7 @@ async function level(ship: string, tail: string, id: string): Promise<void> {
       const walk = (n: W): void => {
         if (!n.active) return;
         const p = n.components.find((c: W) => c.spriteFrame)?.spriteFrame.name;
-        if (/^wear-/.test(p ?? '')) seen.push(p);
+        if (p?.startsWith('wear-')) seen.push(p);
         n.children.forEach(walk);
       };
       walk((window as W).__trial.field.root);

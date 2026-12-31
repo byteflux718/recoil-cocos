@@ -50,7 +50,7 @@ try {
       if (right) await page.mouse.up({ button: 'right' });
       held = right = false;
     };
-    for (let i = 0; i < (f ? (boss ? 2600 : 1600) : 4200); i++) {
+    for (let i = 0; i < (f ? (boss ? 3600 : 1600) : 4200); i++) {
       const s = await run(() => {
         const T = (window as W).__trial;
         const w = T.world;

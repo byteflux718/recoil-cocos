@@ -11,8 +11,26 @@ mkdirSync(out, { recursive: true });
 const name = `${apiOf(dir!) ?? 'web'}-${engine}-${view}-${ship}-${lang}`;
 const { check, end } = judge(`黑暗 ${name}`);
 const g = await rig({ dir: dir!, engine: engine as 'chromium', view, lang, store: { gift: '1', progress: { ...levelsDone(23), ship } }, dpr: Number(process.env.DPR ?? 1) });
-const f = g.f!;
+const { mouse } = g.page;
 const [cx, cy] = [g.width * 0.3, g.height * 0.62];
+/** 往畫面上的角度 a 按住：手機拖搖桿，桌面用滑鼠指 */
+const press = async (a: number): Promise<void> => {
+  if (g.f) {
+    await g.f.down(cx, cy);
+    await g.f.move(cx + Math.cos(a) * 60, cy + Math.sin(a) * 60);
+  } else {
+    const at = await g.run(() => { const { toScreen, world } = (window as W).__trial; return toScreen(world.player.x, world.player.y); }) as { x: number; y: number };
+    await mouse.move(...(await g.reach(at, Math.cos(a), Math.sin(a))));
+    await mouse.down();
+  }
+  await g.settle();
+};
+const release = async (): Promise<void> => {
+  await (g.f ? g.f.up(cx, cy) : mouse.up());
+  await g.settle();
+};
+/** 重錘按住是蓄力，放開才發射 */
+const windup = ship === 'hammer';
 const phase = () => g.run(() => (window as W).__trial.phase) as Promise<string>;
 /** 場地上幾個位置（場地座標）附近的平均亮度，0 到 1 */
 const bright = async (spots: readonly (readonly [number, number])[]): Promise<number[]> => {
@@ -68,10 +86,12 @@ try {
       check(`${code} 第 ${part} 段：沒照到的地方很暗，但不是全黑`, far > 0.006 && far < 0.12, far.toFixed(3));
       check(`${code} 第 ${part} 段：船旁邊看得到`, near > far * 1.6, `${near.toFixed(3)} 比 ${far.toFixed(3)}`);
       const s = await g.run(([a, b]) => { const { toScreen } = (window as W).__trial; const [p, q] = [toScreen(0, 0), toScreen(...(b as [number, number]))]; void a; return Math.atan2(q.y - p.y, q.x - p.x); }, [0, [Math.cos(aim) * 100, Math.sin(aim) * 100]] as const) as number;
-      await f.down(cx, cy);
-      await f.move(cx + Math.cos(s) * 60, cy + Math.sin(s) * 60);
-      await g.settle();
+      await press(s);
       await g.frames(45, true);
+      if (windup) {
+        await release();
+        await g.frames(8, true);
+      }
       await shot(1);
       const [lit] = (await bright([ahead])) as [number];
       check(`${code} 第 ${part} 段：開槍的方向變亮`, lit > front * 1.5 || front > 0.1, `${front.toFixed(3)} → ${lit.toFixed(3)}`);
@@ -79,14 +99,18 @@ try {
         // 一直開火時量同一個位置：規則上怎麼不會閃在 test/deep.test.ts，這裡看真的畫面
         const seen: number[] = [];
         for (let i = 0; i < 8; i++) {
+          if (windup) {
+            await press(s);
+            await g.frames(24);
+            await release();
+          }
           await g.frames(3, true);
           seen.push(...(await bright([ahead])));
         }
         const swing = seen.filter((v, i) => i > 0 && Math.abs(v - seen[i - 1]!) > 0.1).length;
         check(`${code}：一直開火時不會閃`, swing <= 2, seen.map((v) => v.toFixed(2)).join(' '));
       }
-      await f.up(cx, cy);
-      await g.settle();
+      if (!windup) await release();
       await g.frames(70, true);
       await shot(2);
       // 直接把船搬到碎片和出口上，換到下一段

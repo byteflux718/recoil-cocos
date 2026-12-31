@@ -153,7 +153,11 @@ export function douyin(o = {}) {
     setStorageSync: (k, v) => { if (storage === 'throws') throw new Error('setStorageSync:fail'); globalThis.localStorage.setItem(`tt.${k}`, v); },
     vibrateShort() {}, vibrateLong() {},
   };
+  // 真的抖音包在沙盒裡跑時，下載由 sandbox.mjs 管，好了會來通知
+  globalThis.__packs = (name) => { if (name === 'audio') here = true; };
   if (pack !== 'none') globalThis.tt.loadSubpackage = ({ name, success, fail }) => {
+    // 這裡只看音樂，圖的分包馬上就好
+    if (name === 'more') return void setTimeout(() => success?.({ errMsg: 'loadSubpackage:ok' }), 20);
     asked.push([now(), name]);
     const bad = name !== 'audio' || pack === 'gone' || (pack === 'flaky' && asked.length < 3);
     setTimeout(() => {

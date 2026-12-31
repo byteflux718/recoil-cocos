@@ -19,10 +19,10 @@ const check = (what, ok, info = '') => {
 const files = readdirSync(dir, { recursive: true }).map((f) => f.replace(/\\/g, '/')).filter((f) => statSync(join(dir, f)).isFile());
 const total = files.reduce((n, f) => n + statSync(join(dir, f)).size, 0);
 /** 分包的資料夾不算在主包裡 */
-const parts = (JSON.parse(readFileSync(join(dir, 'game.json'), 'utf8')).subPackages ?? []).map((p) => p.root);
+const parts = (JSON.parse(readFileSync(join(dir, 'game.json'), 'utf8'))[api === 'tt' ? 'subPackages' : 'subpackages'] ?? []).map((p) => p.root);
 const extra = files.filter((f) => parts.some((p) => f.startsWith(p))).reduce((n, f) => n + statSync(join(dir, f)).size, 0);
-check('主包小於 4 MB，全部小於 20 MB', total - extra < 4 * 1024 * 1024 && total < 20 * 1024 * 1024, { 主包: total - extra, 分包: extra, 全部: total });
-check(api === 'tt' ? '音樂在分包裡' : '沒有分包', api === 'tt' ? parts.join() === 'audio/' && files.includes('audio/game.js') : !parts.length, parts);
+check('主包至少留 0.8 MB，全部小於 20 MB', 4 * 1024 * 1024 - (total - extra) >= 0.8e6 && total < 20 * 1024 * 1024, { 主包: total - extra, 還剩: 4 * 1024 * 1024 - (total - extra), 分包: extra, 全部: total });
+check(api === 'tt' ? '圖和音樂在分包裡' : '圖在分包裡', parts.join() === (api === 'tt' ? 'more/,audio/' : 'more/') && parts.every((p) => files.includes(`${p}game.js`)), parts);
 check('沒有 source map', !files.some((f) => f.endsWith('.map')));
 check('載入畫面有 Cocos 標誌', /['"`]data:image\/png;base64,[\w+/=]{1000,}['"`]/.test(readFileSync(join(dir, 'first-screen.js'), 'utf8')));
 const site = await serve(dir);
@@ -41,7 +41,7 @@ for (const [language, lang] of [['zh_CN', 'hans'], ['zh_TW', 'hant'], ['en', 'ha
     // 底色用紫紅：沒畫到的地方一眼就看得出來
     await page.route('**/__host', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><meta name=viewport content="width=device-width"><link rel=icon href="data:,"><body style="margin:0;background:#f0f">' }));
     // 繁體那一次，分包前兩次下載失敗
-    if (api === 'tt') await page.addInitScript(douyin, { language, pack: language === 'zh_TW' ? 'flaky' : 'ok' });
+    if (api === 'tt') await page.addInitScript(douyin, { language });
     await page.goto(`${site.url}__host`);
     // 每 30 毫秒把畫面縮小看一次：全黑、透明、或整片同一個顏色都算空白
     await page.evaluate(() => {
@@ -72,7 +72,7 @@ for (const [language, lang] of [['zh_CN', 'hans'], ['zh_TW', 'hant'], ['en', 'ha
       }, 30);
     });
     const t0 = Date.now();
-    await page.evaluate(sandbox, { api, width, height, ratio, language, files });
+    await page.evaluate(sandbox, { api, width, height, ratio, language, files, pack: language === 'zh_TW' ? 'flaky' : 'ok' });
     let n = 0;
     for (; n < 60; n++) {
       if (await page.evaluate(() => window.__trial?.phase === 'title')) break;
@@ -136,6 +136,14 @@ for (const [language, lang] of [['zh_CN', 'hans'], ['zh_TW', 'hant'], ['en', 'ha
       await page.waitForTimeout(800);
       check(`${language}：第三世界有自己的背景和音樂`, (await page.evaluate(() => window.__trial.scene)) === 'deep' && (api === 'wx' || ((await page.evaluate(() => window.__trial.sound.music.inner.src)) === 'audio/deep.mp3' && (await page.evaluate(() => __ear.now().music)) === 1)));
       await page.screenshot({ path: `${out}/pack-${api}-${lang}-deep.png` });
+      await page.evaluate(() => {
+        for (let i = 1; i <= 10; i++) window.__trial.using.levels[`w3-${i}`] = { stars: [true, false, false], tries: 1, bestTime: 20 };
+        window.__trial.startLevel('w4-1');
+      });
+      await page.waitForFunction(() => window.__trial.level === 'w4-1' && window.__trial.sound.song === 'page', null, { timeout: 20000 });
+      await page.waitForTimeout(800);
+      check(`${language}：第四世界有自己的背景和音樂`, (await page.evaluate(() => window.__trial.scene)) === 'page' && (api === 'wx' || ((await page.evaluate(() => window.__trial.sound.music.inner.src)) === 'audio/page.mp3' && (await page.evaluate(() => __ear.now().music)) === 1)));
+      await page.screenshot({ path: `${out}/pack-${api}-${lang}-page.png` });
       // 抖音那邊前面已經切到背景再回來，停在暫停
       if (await page.evaluate(() => window.__trial.phase === 'playing')) await press('pause');
       await until('paused');
@@ -166,7 +174,7 @@ if (api === 'tt') {
   // 真的解開音樂檔：長度對、有聲音、頭尾接得起來
   const page = await browser.newPage();
   await page.goto(`${site.url}game.json`);
-  for (const [id, min] of [['title', 60], ['battle', 40], ['park', 40], ['deep', 40], ['boss', 40], ['angler', 40]]) {
+  for (const [id, min] of [['title', 60], ['battle', 40], ['park', 40], ['deep', 40], ['page', 40], ['boss', 40], ['angler', 40]]) {
     const r = await page.evaluate(async (p) => {
       const b = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(await (await fetch(p)).arrayBuffer());
       const d = b.getChannelData(0);

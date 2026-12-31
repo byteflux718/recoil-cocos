@@ -1,7 +1,7 @@
 // 在瀏覽器裡執行真正的微信、抖音包。平台給的東西（wx、tt）用假的，包裡的檔案一個都沒改。
 // 用來確認：包真的開得起來、開啟時沒有空白、音樂檔的路徑對。假的環境不等於真的手機。
 /** 整個函式會送進網頁執行，不能用外面的東西 */
-export function sandbox({ api, width, height, ratio, language, files, store = {}, hash = '#debug' }) {
+export function sandbox({ api, width, height, ratio, language, files, store = {}, hash = '#debug', pack = 'ok' }) {
   const G = {};
   Object.assign(G, { GameGlobal: G, globalThis: G, global: G });
   // 手機上只有語言本身的東西，沒有網頁的 window、document
@@ -70,12 +70,39 @@ export function sandbox({ api, width, height, ratio, language, files, store = {}
     env: { USER_DATA_PATH: 'http://usr' }, vibrateShort() {}, vibrateLong() {}, getLaunchOptionsSync: () => ({ query: {} }), createWebAudioContext: () => new AudioContext(),
     loadFont: () => null, getOpenDataContext: () => ({ postMessage() {}, canvas: document.createElement('canvas') }), setPreferredFramesPerSecond() {},
   };
+  // 分包：下載好之前讀不到裡面的檔案。pack：ok 馬上好、late 十五秒（有進度）、flaky 前兩次失敗、gone 一直失敗、none 舊版平台（拿到整包，沒有這個功能）
+  const here = new Set();
+  const asked = [];
+  const parts = (JSON.parse(read('game.json'))[api === 'wx' ? 'subpackages' : 'subPackages'] ?? []);
+  const shut = (p) => pack !== 'none' && parts.some((q) => String(p).startsWith(q.root) && !here.has(q.name));
+  const guard = (f, bad) => (o) => (shut(o.filePath ?? o.path) ? setTimeout(() => o.fail?.({ errMsg: bad }), 0) : f(o));
+  file.readFile = guard(file.readFile, 'no such file');
+  file.access = guard(file.access, 'no such file');
+  if (pack !== 'none') base.loadSubpackage = ({ name, success, fail }) => {
+    asked.push(name);
+    const n = asked.filter((x) => x === name).length;
+    const root = parts.find((p) => p.name === name)?.root;
+    const mode = globalThis.__mini.pack ?? pack;
+    const bad = !root || mode === 'gone' || (mode === 'flaky' && n < 3);
+    const on = [];
+    const wait = mode === 'late' ? 15000 : 60;
+    for (let i = 1; !bad && i < 10; i++) setTimeout(() => on.forEach((f) => f({ progress: i * 10, totalBytesWritten: i * 1000, totalBytesExpectedToWrite: 10000 })), (wait * i) / 10);
+    setTimeout(() => {
+      if (bad) return fail?.({ errMsg: 'loadSubpackage:fail' });
+      here.add(name);
+      // 平台下載好會自己執行分包的入口
+      requireFrom('')(`./${root}game.js`);
+      globalThis.__packs?.(name);
+      success?.({ errMsg: 'loadSubpackage:ok' });
+    }, wait);
+    return { onProgressUpdate: (f) => on.push(f) };
+  };
   const sound = globalThis.tt ?? {};
   if (api === 'tt') {
     delete base.createWebAudioContext;
     delete base.getMenuButtonBoundingClientRect;
     base.getMenuButtonLayout = sound.getMenuButtonLayout;
-    for (const k of ['getAudioContext', 'createInnerAudioContext', 'loadSubpackage']) if (sound[k]) base[k] = sound[k];
+    for (const k of ['getAudioContext', 'createInnerAudioContext']) if (sound[k]) base[k] = sound[k];
   }
   delete globalThis.tt;
   for (const k of ['Show', 'Hide', 'AppShow', 'AppHide', 'Error', 'UnhandledRejection', 'TouchStart', 'TouchMove', 'TouchEnd', 'TouchCancel', 'WindowResize', 'DeviceOrientationChange', 'AccelerometerChange', 'NetworkStatusChange', 'AudioInterruptionBegin', 'AudioInterruptionEnd', 'MemoryWarning', 'KeyboardInput', 'KeyboardConfirm', 'KeyboardComplete']) {
@@ -99,6 +126,6 @@ export function sandbox({ api, width, height, ratio, language, files, store = {}
     }, { passive: false });
   }
   Object.defineProperty(window, '__trial', { configurable: true, get: () => G.__trial });
-  window.__mini = { unknown, kept, fire: (name) => (on[name] ?? []).forEach((f) => f({})) };
+  window.__mini = { unknown, kept, asked, here, fire: (name) => (on[name] ?? []).forEach((f) => f({})) };
   requireFrom('')('./game.js');
 }

@@ -11,15 +11,15 @@ import { EXTRA, finger, launch, serve, VIEWS } from '../cocos/ci/kit.mjs';
 // @ts-expect-error 同上
 import { sandbox } from '../cocos/ci/sandbox.mjs';
 type W = any;
-export interface Options { dir: string; engine: string; view: string; lang?: string; store?: Record<string, unknown>; script?: string; hash?: string; dpr?: number; /** 載入完成的那一刻就停住時間，之後一格一格走，看怎麼接到首頁；slow 是每個檔案多等幾毫秒 */ hold?: boolean; slow?: number; /** 把金幣和升級打開來測 */ shop?: boolean; /** 挑戰模式固定用這個亂數種子，每次出的敵人才會一樣 */ seed?: number }
+export interface Options { dir: string; engine: string; view: string; lang?: string; store?: Record<string, unknown>; script?: string; hash?: string; dpr?: number; /** 載入完成的那一刻就停住時間，之後一格一格走，看怎麼接到首頁；slow 是每個檔案多等幾毫秒 */ hold?: boolean; slow?: number; /** 把金幣和升級打開來測 */ shop?: boolean; /** 挑戰模式固定用這個亂數種子，每次出的敵人才會一樣 */ seed?: number; /** 小遊戲的分包：late 很慢、flaky 前兩次失敗、gone 一直失敗、none 舊版平台（拿到整包） */ pack?: string; /** 打開之前先做的事，例如擋住某些檔案 */ before?: (page: Page) => Promise<unknown> }
 /** 照順序過了前 n 關的存檔；第 11 關開始是第二世界 */
 export const levelsDone = (n: number, more: object = {}) => ({
   version: 2, ship: 'comet', wave: 10, bosses: 1, dailies: 3, games: 9,
   levels: Object.fromEntries(Array.from({ length: n }, (_, i) => [nthId(i), { stars: [true, false, false], tries: 1, bestTime: 30 }])), ...more,
 });
-/** 這個資料夾是哪個平台的包；網頁版是 null。抖音的音樂在分包裡，微信沒有分包 */
+/** 這個資料夾是哪個平台的包；網頁版是 null。抖音多一個音樂的分包 */
 export const apiOf = (dir: string): 'wx' | 'tt' | null => (!existsSync(`${dir}/game.js`) ? null : existsSync(`${dir}/audio/game.js`) ? 'tt' : 'wx');
-export async function rig({ dir, engine, view, lang = 'hant', store = {}, script = '', hash, dpr = 1, hold = false, slow = 0, shop = false, seed }: Options) {
+export async function rig({ dir, engine, view, lang = 'hant', store = {}, script = '', hash, dpr = 1, hold = false, slow = 0, shop = false, seed, pack = 'ok', before }: Options) {
   const api = apiOf(dir);
   const more = `${shop ? '&shop' : ''}${seed === undefined ? '' : `&seed=${seed}`}`;
   const site = await serve(dir);
@@ -40,6 +40,7 @@ export async function rig({ dir, engine, view, lang = 'hant', store = {}, script
   }).toString()})(${JSON.stringify(store)})`);
   await page.addInitScript(fakeClock, true);
   if (script) await page.addInitScript(script);
+  await before?.(page);
   if (hold) {
     await page.addInitScript(() => {
       let kept: W;
@@ -77,7 +78,7 @@ export async function rig({ dir, engine, view, lang = 'hant', store = {}, script
     const files = readdirSync(dir, { recursive: true }).map((f) => String(f).replaceAll('\\', '/'));
     boot = async (kept) => {
       await page.goto(`${site.url}__host`);
-      await page.evaluate(sandbox, { api, width, height, ratio: dpr, language, files, store: kept, hash: `#debug${more}` });
+      await page.evaluate(sandbox, { api, width, height, ratio: dpr, language, files, store: kept, hash: `#debug${more}`, pack });
     };
     await boot(Object.fromEntries(Object.entries(store).map(([k, v]) => [`recoil.${k}`, typeof v === 'string' ? v : JSON.stringify(v)])));
   } else await page.goto(`${site.url}#debug${hash ?? EXTRA[view] ?? ''}${more}`);

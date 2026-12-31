@@ -140,6 +140,14 @@ try {
       check('撿完碎片，大鯨魚醒來亮起來', after > 0.2, `${before.toFixed(3)} → ${after.toFixed(3)}`);
     }
   }
+  // 離開深海：黑暗和提示都要收掉，回來還在
+  for (const id of ['w2-1', 'w3-1']) {
+    await g.run((l) => (window as W).__trial.startLevel(l), id);
+    await g.until('playing', 60);
+    const odd = await g.extra();
+    check(`換到 ${id}，黑暗${id === 'w2-1' ? '收掉了' : '還在'}`, !odd.length, odd);
+    await g.page.screenshot({ path: `${out}/${name}-then-${id}.png` });
+  }
   check('沒有錯誤', !g.problems.length, g.problems.slice(0, 4));
 } catch (e) {
   check('跑完', false, String(e).slice(0, 400));

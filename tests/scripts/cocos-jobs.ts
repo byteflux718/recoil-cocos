@@ -32,6 +32,10 @@ export const packJobs = (web: string, release: string, wx: string, tt: string): 
   // 第二世界的頭目：每一招都看過，被抓、掙脫、掉洞、獎品、大獎時間；分兩半
   ...['a', 'b'].flatMap((half) => [...mix((e, v, l): Item => [`夾娃娃機 ${half} ${e} ${v}`, `node scripts/cocos-claw.ts ${web} ${e} ${v} ${l} ${half}`]),
     ...[['微信', wx], ['抖音', tt]].map(([n, dir]): Item => [`夾娃娃機 ${half} ${n}包`, `node scripts/cocos-claw.ts ${dir} chromium 390x844 hans ${half}`])]),
+  // 飛船塗裝：拿到、換上、每一頁都一致；四艘船都做過 win
+  ...mix((e, v, l, i): Item => [`塗裝 win ${e} ${v} ${SHIPS[i % 4]}`, `node scripts/cocos-paint.ts ${web} ${e} ${v} win ${l} ${SHIPS[i % 4]}`]),
+  ...mix((e, v, l): Item => [`塗裝 look ${e} ${v}`, `node scripts/cocos-paint.ts ${web} ${e} ${v} look ${l}`]),
+  ...[['微信', wx], ['抖音', tt]].flatMap(([n, dir], i): Item[] => ['win', 'look'].map((part) => [`塗裝 ${part} ${n}包`, `node scripts/cocos-paint.ts ${dir} chromium ${['390x844', '844x390'][i]} ${part} hans ${SHIPS[i + 1]}`])),
   ...mix((e, v, l): Item => [`世界列表 ${e} ${v}`, `node scripts/cocos-worlds.ts ${web} ${e} ${v} ${l}`]),
   ...[['webkit', 'iphone'], ['chromium', 'android']].map(([e, v]): Item => [`世界列表 ${v}`, `node scripts/cocos-worlds.ts ${web} ${e} ${v} hans`]),
   ...[['微信', wx], ['抖音', tt]].map(([n, dir]): Item => [`世界列表 ${n}包`, `node scripts/cocos-worlds.ts ${dir} chromium 390x844 hans`]),

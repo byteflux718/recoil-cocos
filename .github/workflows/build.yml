@@ -23,7 +23,7 @@ jobs:
         part: [menu, flow]
         lang: [hant, hans]
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -32,8 +32,15 @@ jobs:
         with:
           node-version: 24
       - name: 安裝瀏覽器和中文字型
+        timeout-minutes: 12
+        # 下載偶爾會停住不動：三分半沒裝好就再裝一次。只有安裝會重試，測試不會（和 tests.yml 一樣）
         run: |
-          (cd ci && npm ci && npx playwright install --with-deps ${{ matrix.engine }})
+          (cd ci && npm ci)
+          for i in 1 2 3; do
+            (cd ci && timeout 210 npx playwright install --with-deps ${{ matrix.engine }}) && break
+            [ $i != 3 ]
+            sudo pkill apt-get || true
+          done
           sudo apt-get install -y -q fonts-noto-cjk
       - name: 測試
         run: node ci/e2e.mjs web ${{ matrix.engine }} ${{ matrix.view }} ${{ matrix.part }} shots ${{ matrix.lang }}

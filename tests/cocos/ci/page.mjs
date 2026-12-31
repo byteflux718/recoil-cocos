@@ -46,6 +46,8 @@ export const pick = (kept, system, other) => {
 const boot = (sizes, share, atlas, tips, world, titles, logo) => {
   const c = document.getElementById('boot');
   const lang = globalThis.recoilLang();
+  let paint = '';
+  try { paint = JSON.parse(localStorage.getItem('recoil.progress')).paints.comet; } catch (e) { /* 沒有存檔，或還沒選過 */ }
   const size = () => ({ w: innerWidth, h: innerHeight, dpr: Math.min(3, devicePixelRatio || 1) });
   const fit = () => {
     const { w, h, dpr } = size();
@@ -56,7 +58,7 @@ const boot = (sizes, share, atlas, tips, world, titles, logo) => {
   addEventListener('resize', fit);
   // eslint-disable-next-line no-undef
   const loader = createLoader({
-    atlas, tips, lang, shared: false, clear: true, world, title: titles[lang], logo, size, room: () => ({ top: 0, left: 0 }),
+    atlas, tips, lang, paint, shared: false, clear: true, world, title: titles[lang], logo, size, room: () => ({ top: 0, left: 0 }),
     gl: () => c.getContext('webgl', { alpha: true, antialias: false, depth: false, stencil: false }),
     now: () => performance.now(), raf: (f) => requestAnimationFrame(f), image: () => new Image(),
     canvas: (w, h) => Object.assign(document.createElement('canvas'), { width: Math.ceil(w), height: Math.ceil(h) }),

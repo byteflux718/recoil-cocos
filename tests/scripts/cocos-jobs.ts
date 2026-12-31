@@ -39,7 +39,7 @@ export const packJobs = (web: string, release: string, wx: string, tt: string): 
   ...DEEP.flatMap((part) => mix((e, v, l, i): Item => [`黑暗 ${part} ${e} ${v} ${SHIPS[i % 4]}`, `node scripts/cocos-deep.ts ${web} ${e} ${v} ${part} ${SHIPS[i % 4]} ${l}`])),
   ...DEEP.flatMap((part) => [['微信', wx], ['抖音', tt]].map(([n, dir], i): Item => [`黑暗 ${part} ${n}包`, `node scripts/cocos-deep.ts ${dir} chromium ${['390x844', '844x390'][i]} ${part} ${SHIPS[i + 1]} hans`])),
   // 第四世界：三個平台、四艘船，用真的觸控過關
-  ...[['網頁', web], ['微信包', wx], ['抖音包', tt]].flatMap(([n, dir], k) => SHIPS.flatMap((ship, i) => PAGE.map((part, j): Item =>
+  ...[['網頁', web], ['微信包', wx], ['抖音包', tt]].flatMap(([n, dir], k) => SHIPS.flatMap((ship, i) => [...PAGE, '4-10'].map((part, j): Item =>
     [`第四世界 ${n} ${ship} ${part}`, `node scripts/cocos-levels.ts ${dir} ${k ? 'chromium' : ENGINES[(i + j) % 2]} ${k ? VIEWS[((i + j + k) % 2) * 2] : VIEWS[(i + j) % 4]} ${part} ${(i + j) % 2 ? 'hans' : 'hant'} ${ship}`]))),
   // 第二世界的頭目：每一招都看過，a 前半騙它夾炸彈，b 轉場和後半甩爪子
   ...['a', 'b'].flatMap((half) => [...mix((e, v, l): Item => [`夾娃娃機 ${half} ${e} ${v}`, `node scripts/cocos-claw.ts ${web} ${e} ${v} ${l} ${half}`]),
@@ -47,6 +47,9 @@ export const packJobs = (web: string, release: string, wx: string, tt: string): 
   // 第三世界的頭目：a 前半騙牠咬海膽，b 轉場、搶燈、結局
   ...['a', 'b'].flatMap((half) => [...mix((e, v, l): Item => [`提燈鮟鱇 ${half} ${e} ${v}`, `node scripts/cocos-angler.ts ${web} ${e} ${v} ${l} ${half}`]),
     ...[['微信', wx], ['抖音', tt]].map(([n, dir]): Item => [`提燈鮟鱇 ${half} ${n}包`, `node scripts/cocos-angler.ts ${dir} chromium 390x844 hans ${half}`])]),
+  // 第四世界的頭目：a 前半畫線給牠擦，b 轉場、破洞、圍住牠、結局
+  ...['a', 'b'].flatMap((half) => [...mix((e, v, l): Item => [`橡皮擦 ${half} ${e} ${v}`, `node scripts/cocos-eraser.ts ${web} ${e} ${v} ${l} ${half}`]),
+    ...[['微信', wx], ['抖音', tt]].map(([n, dir]): Item => [`橡皮擦 ${half} ${n}包`, `node scripts/cocos-eraser.ts ${dir} chromium 390x844 hans ${half}`])]),
   // 分包：下載慢、失敗、舊版平台
   ...[['微信包', wx, '390x844'], ['微信包', wx, '844x390'], ['抖音包', tt, '390x844'], ['抖音包', tt, '844x390'], ['網頁', web, '367x646']].map(([n, dir, v], i): Item => [`分包 ${n} ${v}`, `node scripts/cocos-packs.ts ${dir} ${v} ${i % 2 ? 'hans' : 'hant'}`]),
   // 飛船塗裝：拿到、換上、每一頁都一致；四艘船都做過 win

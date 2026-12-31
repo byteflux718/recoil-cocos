@@ -95,6 +95,8 @@ const hp = () => T((t) => t.world.player.hp) as Promise<number>;
 const round = () => T((t) => t.world.boss?.boss.claw.round ?? 6) as Promise<number>;
 const advice = async (k: string): Promise<boolean> => (await has(await say(`(w) => w.advice.${k}[0]` as never))) && (await has(await say(`(w) => w.advice.${k}[1]` as never)));
 
+/** 這裡一招一招擺好來拍，不讓升級的選卡插進來；選卡由 cocos-levels.ts 測 */
+const calm = () => g.run(() => { (window as W).__trial.world.growth.need = 9999; });
 /** 前半：世界頁、說明、登場、示範、騙牠夾炸彈三次，中間被抓一次 */
 async function first(): Promise<void> {
   await g.press('worlds');
@@ -108,6 +110,7 @@ async function first(): Promise<void> {
   await look('說明', 'brief');
   await g.press('go');
   await g.until('playing', 70);
+  await calm();
   check('放頭目的音樂', (await T((t) => t.sound.song)) === 'boss');
   await look('登場', '01-intro');
   check('開場的字有關卡名和目標', (await has(await say((w) => w.worlds[1].names[9]))) && (await has(await say((w) => w.goal.boss(w.codex.foes.claw[0])))));
@@ -209,7 +212,7 @@ async function second(): Promise<void> {
   await put(40, 400);
   await g.run(() => { (window as W).__trial.world.player.hp = 1; });
   await wait('change', 50);
-  check('換成大獎時間的背景，轉盤收走，補兩格血', (await T((t) => t.scene)) === 'parkShow' && (await T((t) => t.world.terrain.wheels.every((w: W) => !w.here))) && (await hp()) === 3);
+  check('換成後半場的背景，轉盤收走，補兩格血', (await T((t) => t.scene)) === 'parkShow' && (await T((t) => t.world.terrain.wheels.every((w: W) => !w.here))) && (await hp()) === 3);
   check('說規則變了', await advice('rage'));
   await look('轉場', '20-rage');
   await wait('swing', 24);
@@ -291,6 +294,7 @@ try {
     if (half === 'b') {
       await g.run(() => (window as W).__trial.startLevel('w2-10'));
       await g.until('playing', 2);
+      await calm();
       await wait('rest');
     }
     await second();

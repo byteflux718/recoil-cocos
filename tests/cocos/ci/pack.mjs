@@ -166,7 +166,7 @@ if (api === 'tt') {
   // 真的解開音樂檔：長度對、有聲音、頭尾接得起來
   const page = await browser.newPage();
   await page.goto(`${site.url}game.json`);
-  for (const [id, min] of [['title', 60], ['battle', 40], ['park', 40], ['deep', 40], ['boss', 40]]) {
+  for (const [id, min] of [['title', 60], ['battle', 40], ['park', 40], ['deep', 40], ['boss', 40], ['angler', 40]]) {
     const r = await page.evaluate(async (p) => {
       const b = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(await (await fetch(p)).arrayBuffer());
       const d = b.getChannelData(0);

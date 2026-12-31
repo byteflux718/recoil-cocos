@@ -13,7 +13,7 @@ const mini = apiOf(dir);
 const name = `${mini ?? 'web'}-${engine}-${view}-${lang}`;
 const { check, end } = judge(`世界 ${name}`);
 const { worlds, levels } = await factsOf(dir);
-const [first, second] = worlds as [WorldFact, WorldFact];
+const [first, second, third] = worlds as [WorldFact, WorldFact, WorldFact];
 type G = Awaited<ReturnType<typeof rig>>;
 
 async function visit(title: string, store: Record<string, unknown>, go: (g: G, t: ReturnType<typeof tools>) => Promise<void>): Promise<void> {
@@ -32,7 +32,7 @@ async function visit(title: string, store: Record<string, unknown>, go: (g: G, t
 /** 畫面上要有的字，直接問遊戲的語言表 */
 const LINES = {
   title: (w: W) => w.list.title, locked: (w: W) => w.list.locked, fresh: (w: W) => w.list.fresh, going: (w: W) => w.list.going, done: (w: W) => w.list.done, waiting: (w: W) => w.list.waiting,
-  opened: (w: W) => w.map.opened(2, w.worlds[1].name), later: (w: W) => w.map.later, unlock: (w: W) => w.map.unlock(1), all: (w: W) => w.home.all,
+  opened: (w: W) => w.map.opened(2, w.worlds[1].name), opened3: (w: W) => w.map.opened(3, w.worlds[2].name), later: (w: W) => w.map.later, unlock: (w: W) => w.map.unlock(1), all: (w: W) => w.home.all,
 };
 function tools(g: G, title: string) {
   const { run, press, until, frames, page, words } = g;
@@ -146,7 +146,7 @@ await visit('新玩家', {}, async (g, t) => {
   check('從首頁打開的說明，返回就是首頁', (await t.buttons()).includes('play'));
   await t.to('worlds', 'worlds');
   await t.look('世界列表', '0-list');
-  check('列表的張數和資料一樣，第二世界鎖著', (await t.buttons()).filter((b) => b.startsWith('world')).join() === 'world1,world2-locked');
+  check('列表的張數和資料一樣，後面的世界鎖著', (await t.buttons()).filter((b) => b.startsWith('world')).join() === 'world1,world2-locked,world3-locked');
   const [one, two] = [await t.card('world1'), await t.card('world2-locked')];
   check('第一世界寫著進行中和星星', one.includes(await t.say('going')) && one.includes(stars(0, first)), one);
   check('第二世界寫著還沒開放和開放條件，不寫星星', two.includes(await t.say('locked')) && two.replace(/\s/g, '').includes((await t.say('unlock')).replace(/\s/g, '')) && !two.includes('★'), two);
@@ -295,24 +295,65 @@ await visit('過了 2-3 的存檔', { progress: { ...old, levels: { ...old.level
   check('前面三關的星星沒動；場地變短了，舊的最快時間另外留著', ['w2-1', 'w2-2', 'w2-3'].every((id) => JSON.stringify(now[id].stars) === JSON.stringify(three[id]!.stars) && now[id].bestTime === null && now[id].before === three[id]!.bestTime), ['w2-1', 'w2-2', 'w2-3'].map((id) => now[id]));
 });
 
+// ---------- 0.13.0 已經打倒夾娃娃機的玩家：更新之後第三世界直接開著 ----------
+const claw = levelsDone(20, { version: 4, wave: 9, bosses: 3, bought: ['comet-1'], games: 60, paints: { comet: 'tent' } });
+await visit('打倒過夾娃娃機的存檔', { progress: claw, world: '2' }, async (_, t) => {
+  const before = await t.T((q) => ({ levels: JSON.stringify(q.saved.levels), paints: JSON.stringify(q.saved.paints), bought: q.saved.bought.join() }));
+  check('主按鈕接到第三世界第一關', await t.has('3-1'));
+  await t.look('首頁', 'deep-home');
+  await t.to('worlds', 'worlds');
+  const [b, c] = [await t.card('world2'), await t.card('world3')];
+  check('列表：第二世界已完成，第三世界新開放', b.includes(await t.say('done')) && c.includes(await t.say('fresh')) && c.includes(stars(0, third)), [b, c]);
+  await t.look('三個世界', 'deep-list');
+  await t.to('world3', 'map', 70);
+  check('說第三世界開了', await t.toast('opened3'));
+  await t.aside('第三世界剛開');
+  const list = await t.buttons();
+  check('第三世界：做好的看得到，沒做好的寫準備中', list.filter((q) => q.startsWith('level')).length === third.levels.length && list.filter((q) => q.startsWith('soon')).length === third.total - third.levels.length);
+  await t.frames(300, true);
+  await t.look('第三世界', 'deep-map');
+  await t.path('第三世界');
+  await t.press('level2');
+  await t.frames(20, true);
+  check('第 3-2 關還鎖著', (await t.phase()) === 'map');
+  await t.press('soon4');
+  await t.frames(20, true);
+  check('第 3-4 關點不進去，會說還在做', (await t.phase()) === 'map' && (await t.toast('later')));
+  await t.frames(200);
+  for (const [i, l] of third.levels.entries()) {
+    if (!i) await t.to('level1', 'brief');
+    check(`接到第 3-${i + 1} 關`, (await t.level()) === l.id);
+    await t.look(`第 3-${i + 1} 關說明`, `deep-brief${i + 1}`);
+    await t.press('go');
+    await t.until('playing', 4);
+    if (!i) check('進得去，背景是深海，放自己的音樂', await t.T((q) => q.scene === 'deep' && q.sound.song === 'deep'));
+    await t.T((q) => q.cheat('win'));
+    await t.until('verdict', 140);
+    await t.look(`第 3-${i + 1} 關過關`);
+    if (i < third.levels.length - 1) await t.to('main', 'brief');
+  }
+  const after = await t.T((q) => ({ levels: q.saved.levels, paints: JSON.stringify(q.saved.paints), bought: q.saved.bought.join() }));
+  check('前兩個世界的星星和時間、塗裝、買過的升級都沒動', JSON.stringify(Object.fromEntries(Object.entries(after.levels).filter(([k]) => !k.startsWith('w3-')))) === before.levels && after.paints === before.paints && after.bought === before.bought);
+});
+
 // ---------- 能玩的都過了；再加幾個假的世界看長列表 ----------
 await visit('全部過關', { progress: levelsDone(all, { version: 4, bosses: 3, games: 60 }), world: '2' }, async (g, t) => {
   await t.look('首頁', 'all-home');
   check('主按鈕說都過關了', await t.has(await t.say('all')));
   await t.to('play', 'map', 70);
-  check('「闖關」到最後一個世界補星星', (await t.level()).startsWith('w2-'));
+  check('「闖關」到最後一個世界補星星', (await t.level()).startsWith('w3-'));
   await t.look('世界頁', 'all-map');
   await t.path('世界頁');
   await t.to('back', 'worlds');
-  const [a, b] = [await t.card('world1'), await t.card('world2')];
-  check('第一世界已完成；第二世界十關都做好就是已完成，不然寫等新關卡', a.includes(await t.say('done')) && b.includes(await t.say(second.levels.length === second.total ? 'done' : 'waiting')) && b.includes(stars(second.levels.length, second)), [a, b]);
+  const [a, b] = [await t.card('world2'), await t.card('world3')];
+  check('第二世界已完成；第三世界十關都做好就是已完成，不然寫等新關卡', a.includes(await t.say('done')) && b.includes(await t.say(third.levels.length === third.total ? 'done' : 'waiting')) && b.includes(stars(third.levels.length, third)), [a, b]);
   await t.look('世界列表', 'all-list');
   await t.to('back', 'title');
 
   await t.T((q) => {
     // 只加資料：世界列表和世界頁都不用改程式
-    for (let no = 3; no <= 12; no++) q.worlds.push({ ...q.worlds[no % 2], no, ...(no === 12 ? { levels: q.worlds[0].levels.slice(0, 9).map((l: W) => ({ ...l, id: `w12-${l.no}`, world: 12 })) } : {}) });
-    for (const l of Object.values(q.words) as W[]) for (let i = 2; i < 12; i++) l.table.worlds.push(l.table.worlds[i % 2]);
+    for (let no = 4; no <= 12; no++) q.worlds.push({ ...q.worlds[no % 2], no, ...(no === 12 ? { levels: q.worlds[0].levels.slice(0, 9).map((l: W) => ({ ...l, id: `w12-${l.no}`, world: 12 })) } : {}) });
+    for (const l of Object.values(q.words) as W[]) for (let i = 3; i < 12; i++) l.table.worlds.push(l.table.worlds[i % 2]);
   });
   await t.to('worlds', 'worlds');
   // 手機橫向排一排往右捲，其他都往下捲
@@ -361,7 +402,7 @@ await visit('全部過關', { progress: levelsDone(all, { version: 4, bosses: 3,
 await visit('管理員', { progress: levelsDone(2, { version: 4, bosses: 0 }), mode: '1' }, async (g, t) => {
   const before = await g.saved('progress');
   await t.to('worlds', 'worlds');
-  check('兩個世界都開著，沒有「新開放」', (await t.buttons()).filter((b) => b.startsWith('world')).join() === 'world1,world2' && !(await t.has(await t.say('fresh'))));
+  check('三個世界都開著，沒有「新開放」', (await t.buttons()).filter((b) => b.startsWith('world')).join() === 'world1,world2,world3' && !(await t.has(await t.say('fresh'))));
   await t.look('世界列表');
   await t.to('world2', 'map');
   check('不會說開放了', !(await t.toast('opened')));

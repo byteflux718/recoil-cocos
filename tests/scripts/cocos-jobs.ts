@@ -29,6 +29,11 @@ export const packJobs = (web: string, release: string, wx: string, tt: string): 
   // 第二世界：三個平台、四艘船；世界列表、解鎖、還沒做好的關卡
   ...[['網頁', web], ['微信包', wx], ['抖音包', tt]].flatMap(([n, dir], k) => SHIPS.flatMap((ship, i) => ['2-1,2-2,2-3', '2-4,2-5,2-6', '2-7,2-8,2-9', '2-10'].map((part, j): Item =>
     [`第二世界 ${n} ${ship} ${part}`, `node scripts/cocos-levels.ts ${dir} ${k ? 'chromium' : ENGINES[(i + j) % 2]} ${k ? VIEWS[((i + j + k) % 2) * 2] : VIEWS[(i + j) % 4]} ${part} ${(i + j) % 2 ? 'hans' : 'hant'} ${ship}`]))),
+  // 第三世界：三個平台、四艘船，用真的觸控過關；黑暗和火光的亮度
+  ...[['網頁', web], ['微信包', wx], ['抖音包', tt]].flatMap(([n, dir], k) => SHIPS.map((ship, i): Item =>
+    [`第三世界 ${n} ${ship}`, `node scripts/cocos-levels.ts ${dir} ${k ? 'chromium' : ENGINES[i % 2]} ${k ? VIEWS[((i + k) % 2) * 2] : VIEWS[i]} 3-1,3-2,3-3 ${i % 2 ? 'hans' : 'hant'} ${ship}`])),
+  ...mix((e, v, l, i): Item => [`黑暗 ${e} ${v} ${SHIPS[i % 4]}`, `node scripts/cocos-deep.ts ${web} ${e} ${v} 3-1,3-2,3-3 ${SHIPS[i % 4]} ${l}`]),
+  ...[['微信', wx], ['抖音', tt]].map(([n, dir], i): Item => [`黑暗 ${n}包`, `node scripts/cocos-deep.ts ${dir} chromium ${['390x844', '844x390'][i]} 3-1,3-2,3-3 ${SHIPS[i + 1]} hans`]),
   // 第二世界的頭目：每一招都看過，a 前半騙它夾炸彈，b 轉場和後半甩爪子
   ...['a', 'b'].flatMap((half) => [...mix((e, v, l): Item => [`夾娃娃機 ${half} ${e} ${v}`, `node scripts/cocos-claw.ts ${web} ${e} ${v} ${l} ${half}`]),
     ...[['微信', wx], ['抖音', tt]].map(([n, dir]): Item => [`夾娃娃機 ${half} ${n}包`, `node scripts/cocos-claw.ts ${dir} chromium 390x844 hans ${half}`])]),

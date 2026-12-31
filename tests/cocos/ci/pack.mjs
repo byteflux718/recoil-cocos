@@ -128,6 +128,14 @@ for (const [language, lang] of [['zh_CN', 'hans'], ['zh_TW', 'hant'], ['en', 'ha
       await page.waitForTimeout(800);
       check(`${language}：第二世界有自己的背景和音樂`, (await page.evaluate(() => window.__trial.scene)) === 'park' && (api === 'wx' || ((await page.evaluate(() => window.__trial.sound.music.inner.src)) === 'audio/park.mp3' && (await page.evaluate(() => __ear.now().music)) === 1)));
       await page.screenshot({ path: `${out}/pack-${api}-${lang}-park.png` });
+      await page.evaluate(() => {
+        for (let i = 1; i <= 10; i++) window.__trial.using.levels[`w2-${i}`] = { stars: [true, false, false], tries: 1, bestTime: 20 };
+        window.__trial.startLevel('w3-1');
+      });
+      await page.waitForFunction(() => window.__trial.level === 'w3-1' && window.__trial.sound.song === 'deep', null, { timeout: 20000 });
+      await page.waitForTimeout(800);
+      check(`${language}：第三世界有自己的背景和音樂`, (await page.evaluate(() => window.__trial.scene)) === 'deep' && (api === 'wx' || ((await page.evaluate(() => window.__trial.sound.music.inner.src)) === 'audio/deep.mp3' && (await page.evaluate(() => __ear.now().music)) === 1)));
+      await page.screenshot({ path: `${out}/pack-${api}-${lang}-deep.png` });
       // 抖音那邊前面已經切到背景再回來，停在暫停
       if (await page.evaluate(() => window.__trial.phase === 'playing')) await press('pause');
       await until('paused');
@@ -158,7 +166,7 @@ if (api === 'tt') {
   // 真的解開音樂檔：長度對、有聲音、頭尾接得起來
   const page = await browser.newPage();
   await page.goto(`${site.url}game.json`);
-  for (const [id, min] of [['title', 60], ['battle', 40], ['park', 40], ['boss', 40]]) {
+  for (const [id, min] of [['title', 60], ['battle', 40], ['park', 40], ['deep', 40], ['boss', 40]]) {
     const r = await page.evaluate(async (p) => {
       const b = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(await (await fetch(p)).arrayBuffer());
       const d = b.getChannelData(0);

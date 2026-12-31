@@ -44,9 +44,13 @@ if (api) {
   await shot(g, 'late');
   const bad = await inspect(g.page) as string[];
   check('等待畫面的字沒有超出或重疊', !bad.length, bad);
-  await sleep(1300);
-  await g.frames(2, true);
-  const b = await state(g);
+  // 免費電腦有時候很忙，計時器會晚到：最多等六秒，看到進度動了就好
+  let b = a;
+  for (let i = 0; i < 6 && b.進度 === a.進度; i++) {
+    await sleep(1000);
+    await g.frames(2, true);
+    b = await state(g);
+  }
   check('等的時候進度會往前，還沒開始', a.phase === 'brief' && b.phase === 'brief' && b.進度 > a.進度 && b.進度 < 1, [a, b]);
   await arrive(g);
   await g.until('playing', 30);

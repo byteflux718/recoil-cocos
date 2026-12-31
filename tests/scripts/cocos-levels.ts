@@ -79,9 +79,10 @@ try {
         continue;
       }
       if (s.part > part) {
-        part = s.part;
-        // 收掉和出現的特效剛好看得到
+        // 收掉和出現的特效剛好看得到。這時剛好升級的話，卡片還在滑進來，選完再量
         await frames(6, true);
+        if (await run(() => (window as W).__trial.phase !== 'playing')) continue;
+        part = s.part;
         await look(`第 ${no} 關第 ${part + 1} 段`);
         const odd = await g.extra();
         if (odd.length) check(`第 ${no} 關第 ${part + 1} 段：畫面和遊戲一樣`, false, odd);

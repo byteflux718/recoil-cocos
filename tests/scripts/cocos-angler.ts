@@ -189,7 +189,11 @@ async function first(): Promise<void> {
   await wait('seek', 130);
   check('第三回合：兩顆真的、三盞假的、睡著的撲火魚', (await T((t) => t.world.boss.boss.angler.orbs.length)) === 5 && (await T((t) => t.world.enemies.length)) > 1);
   await look('第三回合', '12-three');
-  await put(await orb(true));
+  // 先停在旁邊一格，提示才知道船在哪裡，不會蓋在船上
+  const one = await orb(true);
+  await put([one[0] + (one[0] > 520 ? -90 : 90), one[1]]);
+  await g.frames(2, true);
+  await put(one);
   await g.frames(8, true);
   check('撿到一顆，說還有一顆', (await mode()) === 'seek' && (await advice('more')));
   await look('還有一顆', '13-more');

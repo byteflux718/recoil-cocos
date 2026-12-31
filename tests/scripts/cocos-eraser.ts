@@ -38,7 +38,11 @@ const look = async (where: string, tag: string): Promise<void> => {
 const wait = async (want: string | string[], more = 0, most = 700): Promise<boolean> => {
   const list = [want].flat();
   // 牠已經倒下就不等了，結局只演幾秒
-  for (let i = 0; i < most && ![...list, 'none'].includes(await mode()); i += 2) await g.frames(2);
+  for (let i = 0; i < most && ![...list, 'none'].includes(await mode()); i += 2) {
+    // 等的時候沒有人在操作，不要讓船被打壞
+    await g.run(() => { const p = (window as W).__trial.world.player; if (p.hp > 0) p.hp = p.maxHp; });
+    await g.frames(2);
+  }
   const ok = list.includes(await mode());
   if (more) await g.frames(more, true);
   return ok;
@@ -287,6 +291,22 @@ async function second(): Promise<void> {
   await g.frames(20, true);
   check('重玩時紙邊是完整的', await T((t) => t.field.rimmed === '' && !t.world.crayon.holes.length && !t.world.crayon.strokes.length));
   await look('重玩', '35-again');
+  // 輸了要說輸在的那一回合怎麼打，不是同一句。讓牠一直壓在船上，直到船壞掉
+  await wait('prowl');
+  await g.run(() => { (window as W).__trial.world.boss.boss.eraser.round = 5; });
+  for (let i = 0; i < 60 && (await T((t) => t.phase)) === 'playing'; i++) {
+    await g.run(() => {
+      const { world: { player: p, boss: b } } = (window as W).__trial;
+      Object.assign(p, { hp: 1, invuln: 0 });
+      Object.assign(b, { x: p.x, y: p.y, px: p.x, py: p.y });
+    });
+    await g.frames(2);
+  }
+  await g.until('verdict', 200);
+  await g.frames(40, true);
+  const [what, how] = [await say('(w) => w.advice.corner[0]'), await say('(w) => w.advice.corner[1]')];
+  check('輸了：說最後一回合要圍住牠', (await has(what)) && (await has(how)), await g.words());
+  await look('輸了', '36-lost');
 }
 try {
   await g.frames(60, true);

@@ -7,9 +7,21 @@ type W = any;
 export const fakeClock = (draw: boolean): void => {
   const w = window as W;
   let on = draw;
-  for (const c of [w.WebGLRenderingContext, w.WebGL2RenderingContext]) if (c) for (const k of ['drawElements', 'drawArrays']) {
-    const f = c.prototype[k];
-    c.prototype[k] = function (this: W, ...a: W[]) { if (on) f.apply(this, a); };
+  // 只拍一次的貼圖（洋流的水道）剛好碰到不畫的那幾格就會是空的，所以每張貼圖的前 60 次一定畫；黑暗每格都拍，之後照樣跳過
+  let once = false;
+  const times = new WeakMap<object, number>();
+  for (const c of [w.WebGLRenderingContext, w.WebGL2RenderingContext]) if (c) {
+    const bind = c.prototype.bindFramebuffer;
+    c.prototype.bindFramebuffer = function (this: W, target: number, map: object | null) {
+      const n = map ? (times.get(map) ?? 0) + 1 : 99;
+      if (map) times.set(map, n);
+      once = draw && n < 60;
+      bind.call(this, target, map);
+    };
+    for (const k of ['drawElements', 'drawArrays']) {
+      const f = c.prototype[k];
+      c.prototype[k] = function (this: W, ...a: W[]) { if (on || once) f.apply(this, a); };
+    }
   }
   // main 版用 2D 畫布，不畫的時候也一起關掉
   if (!draw) for (const k of ['fill', 'stroke', 'fillRect', 'drawImage', 'fillText', 'strokeText']) {

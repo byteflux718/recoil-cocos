@@ -1,18 +1,24 @@
 // 每張畫面要多久：同一包裡的幾關，各按著開火、慢慢轉一圈，量「算」和「畫」的時間、一格送出幾次繪圖指令。
-// 用法：node scripts/cocos-pace.ts <包> [關卡，逗號分開，預設 2-1,2-3,3-1,3-2,3-3] [尺寸] [幾格]
+// 用法：node scripts/cocos-pace.ts <包> [關卡，逗號分開，預設 2-1,2-3,3-1,3-2,3-3；3-6@20 是從第 20 秒開始量] [尺寸] [幾格]
 // 執行機沒有顯示卡，「畫」是用處理器畫的時間，比真的手機慢很多，只能拿來互相比較；像素比例固定 1。
 import { levelsDone, rig } from './cocos-rig.ts';
 import { idOf } from './cocos-codes.ts';
 type W = any;
 const [, , dir, which = '2-1,2-3,3-1,3-2,3-3', view = '390x844', count = '300'] = process.argv as unknown as string[];
 const counter = `(() => { window.__draws = 0; for (const c of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) if (c) for (const k of ['drawElements', 'drawArrays']) { const f = c.prototype[k]; c.prototype[k] = function (...a) { window.__draws++; window.__gl = this; return f.apply(this, a); }; } })()`;
-const g = await rig({ dir: dir!, engine: 'chromium', view, store: { gift: '1', progress: levelsDone(23) }, script: counter });
+const g = await rig({ dir: dir!, engine: 'chromium', view, store: { gift: '1', progress: levelsDone(29) }, script: counter });
 const f = g.f!;
 interface Pace { calc: number[]; draw: number[]; calls: number }
 const out: Record<string, Pace> = {};
-for (const id of which.split(',').map(idOf)) {
+for (const [id, skip] of which.split(',').map((q) => [idOf(q.split('@')[0]!), Number(q.split('@')[1] ?? 0)] as const)) {
   await g.run((l) => (window as W).__trial.startLevel(l), id);
   await g.until('playing', 60);
+  // 先跳到第幾秒：水母、敵人都出來了才量。這段時間不畫，船也不會受傷；升級的卡片直接選第一張
+  for (let s = 0; s < skip * 2; s++) {
+    await g.run(() => { (window as W).__trial.world.player.invuln = 9; });
+    await g.frames(30);
+    if ((await g.run(() => (window as W).__trial.phase)) === 'picking') await g.press('card1', 40);
+  }
   const r: Pace = { calc: [], draw: [], calls: 0 };
   out[id] = r;
   await f.down(g.width / 2, g.height / 2);

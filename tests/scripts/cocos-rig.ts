@@ -166,7 +166,8 @@ export async function rig({ dir, engine, view, lang = 'hant', store = {}, script
     for (const [k, on] of [['boss', w.boss || fx.fall], ['tips', w.warnings.length], ['tongue', w.shots.length], ['fire', w.flames.length || w.mines.length || w.pairs?.fuse.length || w.pairs?.balls.length], ['trail', fx.trail.length], ['rings', fx.rings.length], ['sparks', fx.particleCount()], ['zones', w.zones.length || w.boss], ['rush', w.enemies.length], ['tells', w.enemies.length || w.boss || !w.demo], ['aura', !w.demo], ['gauge', !w.demo], ['track', !w.demo]] as const) if (!on && ink(k)) bad.push(`${k} 還留著上次畫的`);
     // 黑暗和它上面的提示：離開深海就要全部收起來（第一次進深海才會有這幾層）
     const dark = !!w.course?.level.dark;
-    for (const k of ['dark', 'giant', 'memo', 'beacon', 'bubbles', 'eyes']) if (layers.has(k) && layers.get(k).active !== dark) bad.push(`${k}：${dark ? '不見了' : '還留在畫面上'}`);
+    for (const k of ['dark', 'giant', 'memo', 'beacon', 'bubbles', 'eyes', 'reef']) if (layers.has(k) && layers.get(k).active !== dark) bad.push(`${k}：${dark ? '不見了' : '還留在畫面上'}`);
+    if (dark && layers.has('reef')) same('水母', layers.get('reef').children.find((n: W) => n.name === 'swarm').children.filter((n: W) => n.active).length, w.terrain?.jellies.length ?? 0);
     return bad;
    };
    let first = n ? [] : look();

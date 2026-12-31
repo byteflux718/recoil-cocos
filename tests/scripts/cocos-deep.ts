@@ -5,12 +5,12 @@ import { mkdirSync } from 'node:fs';
 import { idOf } from './cocos-codes.ts';
 import { apiOf, judge, levelsDone, rig } from './cocos-rig.ts';
 type W = any;
-const [, , dir, engine = 'chromium', view = '390x844', which = '3-1,3-2,3-3', ship = 'comet', lang = 'hant'] = process.argv as unknown as string[];
+const [, , dir, engine = 'chromium', view = '390x844', which = '3-1,3-2,3-3,3-4,3-5,3-6,3-7,3-8,3-9', ship = 'comet', lang = 'hant'] = process.argv as unknown as string[];
 const out = 'artifacts/cocos/deep';
 mkdirSync(out, { recursive: true });
 const name = `${apiOf(dir!) ?? 'web'}-${engine}-${view}-${ship}-${lang}`;
 const { check, end } = judge(`黑暗 ${name}`);
-const g = await rig({ dir: dir!, engine: engine as 'chromium', view, lang, store: { gift: '1', progress: { ...levelsDone(23), ship } }, dpr: Number(process.env.DPR ?? 1) });
+const g = await rig({ dir: dir!, engine: engine as 'chromium', view, lang, store: { gift: '1', progress: { ...levelsDone(29), ship } }, dpr: Number(process.env.DPR ?? 1) });
 const { mouse } = g.page;
 const [cx, cy] = [g.width * 0.3, g.height * 0.62];
 /** 往畫面上的角度 a 按住：手機拖搖桿，桌面用滑鼠指 */
@@ -113,7 +113,7 @@ try {
       if (!windup) await release();
       await g.frames(70, true);
       await shot(2);
-      // 直接把船搬到碎片和出口上，換到下一段
+      // 直接把船搬到碎片和出口上，換到下一段；要先辦的事（點燈、送珍珠、清敵人、撐時間、護送）直接算做完
       for (let k = 0; k < 60; k++) {
         await pick();
         const done = await g.run((n) => {
@@ -122,6 +122,12 @@ try {
           const gem = w.shards.find((s: W) => s.gem);
           const { parts, goal, giant } = w.course.level;
           if (!gem && giant) return true;
+          for (const q of w.terrain.lamps) if (q.lit < 0) q.lit = 0;
+          for (const q of w.terrain.parcels) q.state = 'home';
+          if (goal.kind === 'clear') for (const e of w.enemies) e.hp = 0;
+          if (goal.kind === 'survive') w.course.t = Math.max(w.course.t, parts[w.course.part].until ?? goal.seconds);
+          if (goal.kind === 'escort') Object.assign(w.course.cargo, { s: w.course.cargo.s + 30, brave: 1 });
+          if (goal.kind !== 'exit') return false;
           const [ex, ey] = parts[w.course.part].exit ?? [goal.x, goal.y];
           Object.assign(w.player, { x: gem?.x ?? ex, y: gem?.y ?? ey, px: gem?.x ?? ex, py: gem?.y ?? ey, vx: 0, vy: 0, invuln: 1 });
           return false;

@@ -316,9 +316,12 @@ await visit('打倒過夾娃娃機的存檔', { progress: claw, world: '2' }, as
   await t.press('level2');
   await t.frames(20, true);
   check('第 3-2 關還鎖著', (await t.phase()) === 'map');
-  await t.press('soon4');
-  await t.frames(20, true);
-  check('第 3-4 關點不進去，會說還在做', (await t.phase()) === 'map' && (await t.toast('later')));
+  const soon = third.levels.length + 1;
+  if (soon <= third.total) {
+    await t.press(`soon${soon}`);
+    await t.frames(20, true);
+    check(`第 3-${soon} 關點不進去，會說還在做`, (await t.phase()) === 'map' && (await t.toast('later')));
+  }
   await t.frames(200);
   for (const [i, l] of third.levels.entries()) {
     if (!i) await t.to('level1', 'brief');

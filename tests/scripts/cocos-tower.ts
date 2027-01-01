@@ -15,8 +15,10 @@ const { check, end } = judge(`時鐘 ${name}`);
 const g = await rig({ dir: dir!, engine, view, lang, store: { gift: '1', progress: { ...levelsDone(49), ship } }, dpr: Number(process.env.DPR ?? 1) });
 const { mouse } = g.page;
 const [cx, cy] = [g.width * 0.3, g.height * 0.62];
+let held = false;
 /** 往畫面上的角度 a 按住：手機拖搖桿，桌面用滑鼠指 */
 const press = async (a: number): Promise<void> => {
+  held = true;
   if (g.f) {
     await g.f.down(cx, cy);
     await g.f.move(cx + Math.cos(a) * 60, cy + Math.sin(a) * 60);
@@ -27,7 +29,10 @@ const press = async (a: number): Promise<void> => {
   }
   await g.settle();
 };
+/** 重鎚手途中就放開了，再放一次沒有事 */
 const release = async (): Promise<void> => {
+  if (!held) return;
+  held = false;
   await (g.f ? g.f.up(cx, cy) : mouse.up());
   await g.settle();
 };
@@ -94,7 +99,7 @@ try {
         await g.press('resume', 4);
         await g.until('playing', 2);
         check(`${code}：繼續之後接著走`, (await now()).sum - b.sum < 0.2, (await now()).sum - b.sum);
-      } else if (ship !== 'hammer') await release();
+      } else await release();
       await g.frames(150, true);
       await pick();
       const back = await now();

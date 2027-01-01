@@ -116,12 +116,19 @@ try {
           const { parts: list, goal } = w.course.level;
           w.player.invuln = 1;
           if (goal.kind === 'clear') for (const e of w.enemies) e.hp = 0;
+          const bell = w.clock.alarms.find((q: W) => !q.off && q.spec.during?.[0] === n);
+          if (goal.kind === 'escort') {
+            // 發條鳥直接走到這一段的終點
+            const to = goal.path.slice(0, list[n - 1].until + 1);
+            w.course.cargo.s = to.reduce((s: number, q: W, i: number) => s + (i ? Math.hypot(q[0] - to[i - 1][0], q[1] - to[i - 1][1]) : 0), 0);
+            w.course.cargo.stops = (goal.stops ?? []).filter((q: number) => q < to.length).length;
+          }
           if (goal.kind !== 'exit') {
             // 出怪也照時鐘，幫它撥快
             w.clock.wound = 0.5;
             return false;
           }
-          const [ex, ey] = list[w.course.part].exit ?? [goal.x, goal.y];
+          const [ex, ey] = bell ? [bell.x, bell.y] : (list[w.course.part].exit ?? [goal.x, goal.y]);
           Object.assign(w.player, { x: gem?.x ?? ex, y: gem?.y ?? ey, px: gem?.x ?? ex, py: gem?.y ?? ey, vx: 0, vy: 0, invuln: 1 });
           return false;
         }, part);

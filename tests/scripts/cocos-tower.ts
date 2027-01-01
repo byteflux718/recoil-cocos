@@ -51,6 +51,25 @@ const clean = async (what: string): Promise<void> => {
   const odd = await g.extra();
   check(`${what}：畫面和遊戲一樣`, !odd.length, odd);
 };
+/** 平常拍不到的瞬間：鬧鐘在響、昨天的自己正在走、砲彈正在倒退 */
+async function lively(part: number, shot: (tag: string) => Promise<unknown>): Promise<void> {
+  const run = (frames: number, go: string): Promise<unknown> => g.run(([n, what]) => {
+    const w = (window as W).__trial.world;
+    const c = w.clock;
+    const here = (q: W): boolean => !q.spec.during || (n >= q.spec.during[0] && n <= q.spec.during[1]);
+    w.player.invuln = 2;
+    const to = what === 'plate' ? c.plates.find((q: W) => here(q) && !q.past)?.spec : what === 'crank' ? c.cranks.find(here) : null;
+    if (to) Object.assign(w.player, { x: to.x, y: to.y, px: to.x, py: to.y, vx: 0, vy: 0 });
+    else c.wound = 0.5;
+    if (what === 'ring') c.alarms.find(here).left = 0.01;
+  }, [part, go] as const).then(() => g.frames(frames, true));
+  const has = (await g.run(() => { const c = (window as W).__trial.world.clock; return c.alarms.length ? 'ring' : c.plates.length ? 'plate' : c.cranks.length ? 'crank' : ''; })) as string;
+  if (!has) return;
+  if (has === 'crank') for (let i = 0; i < 7; i++) await run(24, 'run');
+  await run(has === 'plate' ? 70 : 12, has);
+  if (has === 'plate') await run(20, 'run');
+  await shot(`5${{ ring: '鈴響', plate: '昨天', crank: '倒帶' }[has]}`);
+}
 try {
   for (const code of which!.split(',')) {
     await g.run((l) => (window as W).__trial.brief(l), idOf(code));
@@ -106,7 +125,10 @@ try {
       check(`${code} 第 ${part} 段：放開就停住`, back.rate < 0.06, back);
       await shot('3又停住');
       await clean(`${code} 第 ${part} 段`);
-      if (part === parts) break;
+      if (part === parts) {
+        await lively(part, shot);
+        break;
+      }
       for (let k = 0; k < 60; k++) {
         await pick();
         const done = await g.run((n) => {

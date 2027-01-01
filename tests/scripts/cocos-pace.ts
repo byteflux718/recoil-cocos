@@ -6,7 +6,7 @@ import { idOf } from './cocos-codes.ts';
 type W = any;
 const [, , dir, which = '2-1,2-3,3-1,3-2,3-3', view = '390x844', count = '300'] = process.argv as unknown as string[];
 const counter = `(() => { window.__draws = 0; for (const c of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) if (c) for (const k of ['drawElements', 'drawArrays']) { const f = c.prototype[k]; c.prototype[k] = function (...a) { window.__draws++; window.__gl = this; return f.apply(this, a); }; } })()`;
-const g = await rig({ dir: dir!, engine: 'chromium', view, store: { gift: '1', progress: levelsDone(39) }, script: counter });
+const g = await rig({ dir: dir!, engine: 'chromium', view, store: { gift: '1', progress: levelsDone(49) }, script: counter });
 const f = g.f!;
 for (let i = 0; i < 100 && !(await g.run(() => (window as W).__trial.more?.ready ?? true)); i++) {
   await g.frames(6);

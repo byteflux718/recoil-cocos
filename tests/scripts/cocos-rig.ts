@@ -169,6 +169,14 @@ export async function rig({ dir, engine, view, lang = 'hant', store = {}, script
     const dark = !!w.course?.level.dark;
     for (const k of ['dark', 'giant', 'memo', 'beacon', 'bubbles', 'eyes', 'reef']) if (layers.has(k) && layers.get(k).active !== dark && !(dark && k === 'memo')) bad.push(`${k}：${dark ? '不見了' : '還留在畫面上'}`);
     if (dark && layers.has('reef')) same('水母', layers.get('reef').children.find((n: W) => n.name === 'swarm').children.filter((n: W) => n.active).length, w.terrain?.jellies.length ?? 0);
+    // 鐘錶城：子彈的記號、噴水口、發條圈只在那裡有
+    const clock = w.clock;
+    if (layers.has('marks')) {
+      if (layers.get('marks').active !== Boolean(clock)) bad.push(`子彈的記號：${clock ? '不見了' : '還留在畫面上'}`);
+      const jets = field.root.children.find((n: W) => n.name === 'inside').children.find((n: W) => n.name === 'level').children.find((n: W) => n.name === 'spouts').children.length;
+      same('噴水口', jets, (clock?.spouts ?? []).filter(({ spec: { during: d } }: W) => !d || (w.course.part + 1 >= d[0] && w.course.part + 1 <= d[1])).length);
+      if (!clock && ink('clockwork')) bad.push('發條圈還留著');
+    }
     // 塗鴉本：上一段的東西收走了，這一段的都在
     const c = w.crayon;
     const paper = field.paper?.root;

@@ -150,7 +150,7 @@ async function first(): Promise<void> {
   await g.press('go');
   await g.until('playing', 70);
   await calm();
-  check('放頭目的音樂', (await T((t) => t.sound.song)) === 'boss');
+  check('放牠自己的音樂', (await T((t) => t.sound.song)) === 'eraser');
   await look('登場', '01-intro');
   check('開場的字有關卡名', await has(await say('(w) => w.worlds[3].names[9]')));
 

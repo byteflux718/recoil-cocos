@@ -83,6 +83,25 @@ if (api) {
   await g.run((l) => (window as W).__trial.startLevel(l), 'w1-1');
   await g.until('playing', 20);
   check('一直下載不到，第一世界照玩', (await state(g)).level === 'w1-1');
+  // 圖鑑的貼紙也在分包：先放空白的貼紙，字和按鈕都正常，點開、翻頁、回去都可以
+  const album = async () => {
+    await g.run(() => (window as W).__trial.home());
+    await g.until('title');
+    await g.press('codex');
+    await g.until('codex', 40);
+  };
+  const blanks = () => g.run(() => (window as W).__trial.shows('blank'));
+  await album();
+  const torn = await inspect(g.page) as string[];
+  check('圖鑑先放空白的貼紙，排版正常', (await blanks()) && !torn.length, torn);
+  await shot(g, 'gone-codex');
+  await g.press('item-whale', 20);
+  check('空白的貼紙也點得開', (await g.words()).some((w) => w.length > 6) && Boolean(await g.find('shut')));
+  await shot(g, 'gone-peek');
+  await g.press('shut', 4);
+  await g.press('next', 24);
+  await g.press('back');
+  await g.until('title');
   await begin(g, 'w3-1');
   await g.press('leave', 10);
   await g.run(() => { (window as W).__mini.pack = 'ok'; });
@@ -94,6 +113,14 @@ if (api) {
   await g.press('go', 10);
   await g.until('playing', 20);
   check('網路恢復後進得去', (await state(g)).level === 'w3-1');
+  await album();
+  for (let i = 0; i < 40 && (await blanks()); i++) {
+    await sleep(100);
+    await g.frames(3, true);
+  }
+  await g.frames(20, true);
+  check('圖鑑的貼紙自己補上', !(await blanks()));
+  await shot(g, 'back-codex');
   check('沒有錯誤', !g.problems.length, g.problems);
   await g.close();
 

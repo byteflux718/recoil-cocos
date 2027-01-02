@@ -306,13 +306,16 @@ try {
       await frames(24, true);
       check('鍵盤的左鍵翻頁', (await pageNo()) === 4);
     }
+    // 小遊戲沒有鍵盤；轉方向由 cocos-leftover.ts turn 測
+    const web = !apiOf(dir!);
     await leafTo(4);
     await press('item-dragon', 20);
-    await page.keyboard.press('Escape');
+    if (web) await page.keyboard.press('Escape');
+    else await press('shut');
     await g.settle();
     await frames(6, true);
     check('返回鍵先收起放大的那一張', (await T((t) => t.phase)) === 'codex' && !(await find('shut')));
-    if (g.touch) {
+    if (g.touch && web) {
       await press('item-dragon', 20);
       await page.setViewportSize({ width: g.height, height: g.width });
       // 引擎在轉方向半秒後還會再通知一次大小，那時會重畫
@@ -533,6 +536,7 @@ try {
     await press('back');
     await until('title', 60);
     await open();
+    await press('tab-book', 20);
     for (let no = 1; no <= 5; no++) {
       await leafTo(no);
       check(`管理員看得到全部：第 ${no} 頁`, !(await has(say.unknown)));

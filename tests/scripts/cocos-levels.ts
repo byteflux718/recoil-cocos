@@ -143,13 +143,17 @@ try {
   for (const l of list) {
     const no = codeOf(l);
     const boss = l.kind === 'boss';
+    // 從地圖點進來的有說明頁；按「下一關」接著玩的直接進場
+    const straight = !only && l !== list[0];
     if (only) await run((id) => (window as W).__trial.brief(id), l.id);
-    await until('brief', 60);
+    await until(straight ? 'playing' : 'brief', 60);
     const at = await run(() => (window as W).__trial.level);
     if (at !== l.id) throw new Error(`應該在第 ${no} 關，現在是 ${at}`);
-    await look(`第 ${no} 關說明`);
-    await press('go');
-    await until('playing', 4);
+    if (!straight) {
+      await look(`第 ${no} 關說明`);
+      await press('go');
+      await until('playing', 4);
+    }
     let won = await play(no, l.no, boss);
     let tries = 1;
     for (; !won && tries < 10; tries++) {
@@ -175,12 +179,12 @@ try {
     if (length > 1) check(`第 ${no} 關每一段都走到`, (await run(() => (window as W).__trial.world.course.part)) === length - 1, `${length} 段`);
     if (!only && (l.no < to || l.no === 5)) {
       await press('main');
-      if (l.no === to) await until('brief', 40);
+      if (l.no === to) await until('playing', 40);
     }
   }
   if (!only && to === 10) {
-    // 第 10 關過完沒有下一關，主按鈕回世界頁，說第二世界開了
-    await press('main');
+    // 第 10 關過完沒有下一關。這裡先回第一世界看看，再去第二世界
+    await press('map');
     await until('map', 120);
     check('第 10 關過關後回到第一世界的地圖', (await count('level')) === 10);
     await shot('map-end');

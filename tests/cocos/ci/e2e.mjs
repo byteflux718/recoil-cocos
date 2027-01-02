@@ -108,19 +108,15 @@ try {
   await cues();
 
   // ---------- 地圖 ----------
+  let begin = [];
   if (!menu) {
-    // 「闖關」直接打開下一個還沒過的關卡，返回就是首頁
+    // 「闖關」直接進到下一個還沒過的關卡
     await press('play');
-    await until('brief');
-    check('點「闖關」有按鈕聲，直接到第 1-1 關的說明', (await cues()).includes('ui') && (await page.evaluate(() => __trial.level)) === 'w1-1');
+    await until('playing');
+    await page.waitForTimeout(400);
+    begin = await cues();
+    check('點「闖關」有按鈕聲，直接進到第 1-1 關', begin.includes('ui') && (await page.evaluate(() => __trial.level)) === 'w1-1');
   } else {
-    await press('play');
-    await until('brief');
-    await page.waitForTimeout(600);
-    await press('back');
-    await until('title');
-    await page.waitForTimeout(600);
-    check('從首頁打開的說明，返回還是首頁，按鈕都在', (await boxes()).some((b) => b.text === 'play'));
     await press('worlds');
     await until('worlds');
     await layout('世界列表');
@@ -158,8 +154,8 @@ try {
     await page.waitForTimeout(500);
     await press('level1');
     await until('brief');
+    await page.waitForTimeout(500);
   }
-  await page.waitForTimeout(500);
 
   // ---------- 說明 ----------
   if (menu) {
@@ -170,14 +166,14 @@ try {
     await page.waitForTimeout(500);
     await press('level1');
     await until('brief');
+    await page.waitForTimeout(500);
+    await cues();
+    await press('go');
+    await until('playing');
+    await page.waitForTimeout(400);
+    begin = await cues();
   }
-  await page.waitForTimeout(500);
-  await cues();
-  await press('go');
-  await until('playing');
-  await page.waitForTimeout(400);
-  const begin = await cues();
-  check('按「出發」就開始，不會順便開槍，換成戰鬥音樂', (await page.evaluate(() => __trial.world.course.shots)) === 0 && begin.includes('歌:battle') && begin.includes('ui'), begin.slice(0, 5));
+  check('進場時不會順便開槍，換成戰鬥音樂', (await page.evaluate(() => __trial.world.course.shots)) === 0 && begin.includes('歌:battle') && begin.includes('ui'), begin.slice(0, 5));
 
   // ---------- 遊戲 ----------
   /** 從現在打到結算。真的觸控或滑鼠 */
@@ -323,12 +319,8 @@ try {
     await layout('過關', 200);
     await shot('win');
     await press('main');
-    await until('brief');
-    check('「下一關」直接到第 2 關的說明', (await page.evaluate(() => __trial.level)) === 'w1-2');
-    await layout('第 2 關說明');
-    await shot('brief2');
-    await press('go');
     await until('playing');
+    check('「下一關」直接進到第 2 關', (await page.evaluate(() => __trial.level)) === 'w1-2');
     await page.waitForTimeout(300);
     await layout('第 2 關遊戲中', 100);
     await cues();
@@ -343,9 +335,9 @@ try {
     }
     if (touch) check('重擊鈕的樣子和實際冷卻一致', wrong === 0 && seen.has(true), { 不一致: wrong, 看過冷卻中: seen.has(false) });
     console.log(`[${name}] 選卡 ${picked} 次`);
-    await press('main');
+    await press('pick');
     await until('brief');
-    check('第 2 關的「下一關」到第 3 關的說明', (await page.evaluate(() => __trial.level)) === 'w1-3');
+    check('過關後按「換船」，到下一關的說明', (await page.evaluate(() => __trial.level)) === 'w1-3');
     await layout('第 3 關說明');
     await press('back');
     await until('map');

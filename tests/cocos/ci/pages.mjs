@@ -88,7 +88,7 @@ async function tour(lang) {
   for (let i = 0; i < 5; i++) await press('version');
   await look('聲音檢查', 700);
   await press('close');
-  await press('done');
+  await press('back');
   await press('worlds');
   await until('worlds');
   await look('世界列表', 700);
@@ -112,7 +112,7 @@ async function tour(lang) {
   await look('暫停', 600);
   await press('settings');
   await look('暫停的設定', 400, false);
-  await press('done');
+  await press('back');
   await press('resume');
   await until('playing');
   await page.evaluate(() => __trial.cheat('fail'));
@@ -125,7 +125,12 @@ async function tour(lang) {
   await until('verdict');
   await page.waitForFunction(() => __trial.phaseT > 1.9);
   await look('過關', 200);
+  // 「下一關」直接進場；要看說明從地圖點進去
   await press('main');
+  await until('playing');
+  await page.evaluate(() => __trial.home());
+  await until('title');
+  await page.evaluate(() => __trial.brief('w1-2'));
   await until('brief');
   await look('第2關說明', 700);
   await press('go');
@@ -160,8 +165,8 @@ async function tour(lang) {
   await until('verdict');
   await page.waitForFunction(() => __trial.phaseT > 1.9);
   await look('第10關過關', 200);
-  check(`${lang}：第 10 關過關後的主按鈕是回地圖`, (await page.evaluate(() => { const { verdict } = __trial.words[__trial.lang].table; const all = __trial.boxes().map((b) => b.text).join('').replace(/[\s\u2000-\u200b]/g, ''); return all.includes(verdict.map) && !all.includes(verdict.next); })));
-  await press('main');
+  check(`${lang}：第 10 關過關後的主按鈕是去下一個世界`, (await page.evaluate(() => { const { verdict } = __trial.words[__trial.lang].table; const all = __trial.boxes().map((b) => b.text).join('').replace(/[\s\u2000-\u200b]/g, ''); return all.includes(verdict.world.replace(/\s/g, '')) && !all.includes(verdict.next); })));
+  await press('map');
   await until('map');
   await page.waitForTimeout(4800);
   await look('全部過關的地圖', 900);
@@ -239,7 +244,7 @@ try {
     await press(`lang-${l}`);
     wrong.push(...await equal('設定', l));
   }
-  await press('done');
+  await press('back');
   await page.waitForTimeout(500);
   wrong.push(...await equal('首頁', 'hans'));
   check('首頁切換語言立刻生效', !wrong.length, wrong);
@@ -254,7 +259,7 @@ try {
   }
   check('切換語言後，管理員標示和網頁標題都跟著變', badges.join('｜') === '管理員 後座力 zh-Hant｜管理员 后坐力 zh-Hans', badges);
   await press('set-more');
-  await press('done');
+  await press('back');
   await page.waitForTimeout(500);
   await page.reload();
   await title(page);
@@ -272,7 +277,7 @@ try {
   const t0 = await page.evaluate(() => __trial.world.t);
   await press('settings');
   await press('lang-hant');
-  await press('done');
+  await press('back');
   const paused = await equal('暫停', 'hant');
   check('暫停時切換語言：立刻生效，這一局還在', !paused.length && (await page.evaluate(() => __trial.world.t)) === t0 && (await page.evaluate(() => __trial.phase)) === 'paused', paused);
 

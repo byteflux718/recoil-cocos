@@ -188,7 +188,7 @@ try {
     const device = await saved('device');
     await press('settings', 40);
     await press('set-more', 40);
-    await press('done');
+    await press('back');
     await until('title', 60);
     await press('ship');
     await until('ships', 40);
@@ -218,7 +218,7 @@ try {
     await home();
     await press('settings', 40);
     await press('set-more', 40);
-    await press('done');
+    await press('back');
     await until('title', 40);
     check('關掉之後是原來的進度，升級都沒有', (await T((t) => t.using === t.saved && !t.using.bought.length)) && (await coins()) === owed);
   } else {

@@ -43,7 +43,7 @@ try {
   await press('settings', 40);
   if (flavor === 'release') {
     check('正式版的設定頁沒有這個開關，存了旗標也沒用', !(await find('set-more')) && !(await words()).some((t) => t.includes(badge)) && !(await T((t) => t.using !== t.saved)));
-    await press('done', 20);
+    await press('back', 20);
     await g.toMap(1, 40);
     check('正式版只開放解鎖的關卡', (await T((t) => t.using.levels['w1-3'])) === undefined);
     await home();
@@ -54,13 +54,13 @@ try {
     check('預設是關的，畫面上沒有標示', !(await T((t) => t.using !== t.saved)) && !(await words()).includes(badge));
     await press('set-more', 40);
     if (lang === 'hant' && (await words()).includes(badge)) await shot('settings');
-    await press('done');
+    await press('back');
     await until('title', 60);
     check('打開後回到首頁，角落有標示', (await words()).includes(badge) && (await facts()).on);
     await look('首頁');
     await shot('home');
     await press('ship', 40);
-    check('四艘船都能選', (await words()).filter((w) => /換這艘|换这艘|使用中/.test(w)).length === 4);
+    check('四艘船都能選', (await Promise.all(['comet', 'puck', 'flare', 'hammer'].map((id) => find(`ship-${id}`)))).every(Boolean));
     await press('ship-hammer');
     await frames(20);
     check('選了就換上，留在這一頁', (await T((t) => t.using.ship)) === 'hammer');
@@ -118,7 +118,7 @@ try {
     await press('settings', 40);
     await press('set-more', 40);
     if (lang === 'hant' && (await words()).includes(badge)) await shot('settings');
-    await press('done');
+    await press('back');
     await until('title', 60);
     check('關掉後標示消失，正常進度原封不動', !(await words()).includes(badge) && (await saved('progress')) === before && (await T((t) => t.using === t.saved && Object.keys(t.using.levels).length === 2)));
     await start('2');

@@ -88,7 +88,7 @@ try {
   }
   await judgePage.context().browser()!.close();
   await press('play');
-  await until('brief', 1);
+  await until('playing', 2);
   check('按下去真的有反應', true);
   check('沒有錯誤', !g.problems.length && !g.site.missing.length, g.problems.slice(0, 4));
 } catch (e) {

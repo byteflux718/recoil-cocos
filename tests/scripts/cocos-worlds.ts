@@ -132,18 +132,17 @@ function tools(g: G, title: string) {
   };
 }
 /** 每個世界拿到幾顆星，照畫面的寫法 */
-const stars = (n: number, c: WorldFact): string => `★ ${n} / ${c.levels.length * 3}`;
+const stars = (n: number, c: WorldFact): string => `★ ${n}/${c.levels.length * 3}`;
 const all = levels.length;
 
 // ---------- 新玩家：0 顆星 ----------
 await visit('新玩家', {}, async (g, t) => {
   await t.look('首頁', '0-home');
   check('主按鈕寫著第一關', await t.has('1-1'));
-  await t.to('play', 'brief');
-  check('「闖關」直接打開第 1 關的說明', (await t.level()) === 'w1-1');
-  await t.look('從首頁打開的說明');
-  await t.to('back', 'title');
-  check('從首頁打開的說明，返回就是首頁', (await t.buttons()).includes('play'));
+  await t.to('play', 'playing');
+  check('「闖關」直接進到第 1 關', (await t.level()) === 'w1-1');
+  await t.T((q) => q.home());
+  await t.until('title', 60);
   await t.to('worlds', 'worlds');
   await t.look('世界列表', '0-list');
   check('列表的張數和資料一樣，後面的世界鎖著', (await t.buttons()).filter((b) => b.startsWith('world')).join() === 'world1,world2-locked,world3-locked,world4-locked,world5-locked');
@@ -199,9 +198,6 @@ await visit('打到一半', { progress: levelsDone(9, { version: 4, bosses: 0 })
     await back('worlds');
     await back('title');
     check('返回鍵也是一層一層回去', true);
-    await t.to('play', 'brief');
-    await back('title');
-    check('從首頁打開的說明，返回鍵回首頁', true);
     await t.to('worlds', 'worlds');
     await t.to('world1', 'map');
   }
@@ -210,20 +206,15 @@ await visit('打到一半', { progress: levelsDone(9, { version: 4, bosses: 0 })
   await t.until('playing', 4);
   await t.T((q) => q.cheat('win'));
   await t.until('verdict', 140);
+  await t.look('打倒頭目的結算', 'boss-win');
   await t.to('main', 'map', 70);
-  check('打倒頭目回到第一世界，說第二世界開了', (await t.level()) === 'w1-10' && (await t.toast('opened')));
+  check('打倒頭目按主按鈕，直接到第二世界，說它開了', (await t.level()) === 'w2-1' && (await t.toast('opened')));
   await t.aside('剛打倒頭目');
   await t.look('剛打倒頭目', 'opened');
   await t.frames(300);
   await t.to('back', 'worlds');
   const [a, b] = [await t.card('world1'), await t.card('world2')];
-  check('列表：第一世界已完成，第二世界新開放', a.includes(await t.say('done')) && b.includes(await t.say('fresh')), [a, b]);
-  await t.look('新開放', 'fresh');
-  await t.to('world2', 'map');
-  check('第二世界的第一關', (await t.level()) === 'w2-1');
-  await t.frames(300);
-  await t.to('back', 'worlds');
-  check('看過之後改寫進行中', (await t.card('world2')).includes(await t.say('going')));
+  check('列表：第一世界已完成，第二世界看過了，寫進行中', a.includes(await t.say('done')) && b.includes(await t.say('going')), [a, b]);
 });
 
 // ---------- 0.8.0 的舊存檔，已經打倒第一世界的頭目 ----------
@@ -249,8 +240,8 @@ await visit('舊存檔', { progress: old }, async (g, t) => {
   await t.T((q) => q.cheat('win'));
   await t.until('verdict', 140);
   await t.look('第 2-1 關過關');
-  await t.to('main', 'brief');
-  check('下一關是第 2-2 關', (await t.level()) === 'w2-2');
+  await t.to('pick', 'brief');
+  check('過關後按「換船」，到第 2-2 關的說明', (await t.level()) === 'w2-2');
   await t.to('back', 'map');
   check('過關之後的說明，返回是世界頁', (await t.level()) === 'w2-2');
   const after = await t.T((q) => ({ levels: q.saved.levels, bought: q.saved.bought.join() }));
@@ -268,10 +259,10 @@ const three = Object.fromEntries(['w2-1', 'w2-2', 'w2-3'].map((id, i) => [id, { 
 await visit('過了 2-3 的存檔', { progress: { ...old, levels: { ...old.levels, ...three } }, world: '2' }, async (_, t) => {
   await t.look('首頁', 'three-home');
   check('主按鈕是第 2-4 關，不是都過關了', (await t.has('2-4')) && !(await t.has(await t.say('all'))));
-  await t.to('play', 'brief');
-  check('「闖關」直接打開第 2-4 關', (await t.level()) === 'w2-4');
-  await t.look('第 2-4 關說明');
-  await t.to('back', 'title');
+  await t.to('play', 'playing');
+  check('「闖關」直接進到第 2-4 關', (await t.level()) === 'w2-4');
+  await t.T((q) => q.home());
+  await t.until('title', 60);
   await t.to('worlds', 'worlds');
   const b = await t.card('world2');
   check('世界列表：第二世界寫進行中，星星沒少', b.includes(await t.say('going')) && b.includes(stars(5, second)), b);
@@ -289,8 +280,8 @@ await visit('過了 2-3 的存檔', { progress: { ...old, levels: { ...old.level
   await t.until('playing', 4);
   await t.T((q) => q.cheat('win'));
   await t.until('verdict', 140);
-  await t.to('main', 'brief');
-  check('過了接第 2-5 關', (await t.level()) === 'w2-5');
+  await t.to('main', 'playing');
+  check('過了接第 2-5 關，直接進場', (await t.level()) === 'w2-5');
   const now = await t.T((q) => q.saved.levels);
   check('前面三關的星星沒動；場地變短了，舊的最快時間另外留著', ['w2-1', 'w2-2', 'w2-3'].every((id) => JSON.stringify(now[id].stars) === JSON.stringify(three[id]!.stars) && now[id].bestTime === null && now[id].before === three[id]!.bestTime), ['w2-1', 'w2-2', 'w2-3'].map((id) => now[id]));
 });
@@ -305,7 +296,7 @@ for (const [no, scene, boss] of [[3, 'deep', '夾娃娃機'], [4, 'page', '提�
     await t.look('首頁', `${scene}-home`);
     await t.to('worlds', 'worlds');
     const [b, c] = [await t.card(`world${no - 1}`), await t.card(`world${no}`)];
-    check(`列表：${had}已完成，${name}新開放`, b.includes(await t.say('done')) && c.includes(await t.say('fresh')) && c.includes(stars(0, here)), [b, c]);
+    check(`列表：${had}已完成，${name}新開放`, b.includes(await t.say('done')) && c.includes(await t.say('fresh')), [b, c]);
     await t.look(`${no} 個世界`, `${scene}-list`);
     // 圖在分包裡，等它下載好
     for (let i = 0; i < 100 && !(await t.T((q) => q.more?.ready ?? true)); i++) {
@@ -332,7 +323,13 @@ for (const [no, scene, boss] of [[3, 'deep', '夾娃娃機'], [4, 'page', '提�
     await t.frames(200);
     for (const [i, l] of here.levels.entries()) {
       if (!i) await t.to('level1', 'brief');
-      check(`接到第 ${no}-${i + 1} 關`, (await t.level()) === l.id);
+      else {
+        // 「下一關」直接進場；說明頁另外打開來看排版
+        check(`接到第 ${no}-${i + 1} 關`, (await t.level()) === l.id);
+        await t.look(`第 ${no}-${i + 1} 關進場`);
+        await g.run((id) => (window as W).__trial.brief(id), l.id);
+        await t.until('brief', 60);
+      }
       await t.look(`第 ${no}-${i + 1} 關說明`, `${scene}-brief${i + 1}`);
       await t.press('go');
       await t.until('playing', 4);
@@ -340,7 +337,7 @@ for (const [no, scene, boss] of [[3, 'deep', '夾娃娃機'], [4, 'page', '提�
       await t.T((q) => q.cheat('win'));
       await t.until('verdict', 140);
       await t.look(`第 ${no}-${i + 1} 關過關`);
-      if (i < here.levels.length - 1) await t.to('main', 'brief');
+      if (i < here.levels.length - 1) await t.to('main', 'playing');
     }
     const after = await t.T((q) => ({ levels: q.saved.levels, paints: JSON.stringify(q.saved.paints), bought: q.saved.bought.join() }));
     check('前面世界的星星和時間、塗裝、買過的升級都沒動', JSON.stringify(Object.fromEntries(Object.entries(after.levels).filter(([k]) => !k.startsWith(`w${no}-`)))) === before.levels && after.paints === before.paints && after.bought === before.bought);

@@ -64,7 +64,7 @@ try {
   check('首頁沒有每日挑戰', !(await words()).some((w) => /每日/.test(w)));
   const names = await words();
   check('按鈕寫的是新名字，沒有舊名字', names.includes(lang === 'hans' ? '挑战模式' : '挑戰模式') && !names.some((w) => /無盡|无尽/.test(w)), names);
-  if (mode === 'look') check('加入組合之前的最高分還在，寫明是舊的', names.some((w) => /舊最高 1,200|旧最高 1,200/.test(w)), names);
+  if (mode === 'look') check('加入組合之前的最高分還在，就是現在的最高分', names.some((w) => /1,200/.test(w)) && !names.some((w) => /舊最高|旧最高/.test(w)), names);
   await press('endless');
   await until('playing', 2);
   check('進到挑戰模式第 1 波', await T((t) => t.level === null && t.world.wave === 1 && t.world.course === null));
@@ -105,7 +105,7 @@ try {
     await until('results', 60);
     await look('結算：很多強化、新紀錄', 'results-full');
     check('結算頁寫的是新名字', (await words()).includes(lang === 'hans' ? '挑战模式得分' : '挑戰模式得分'), await words());
-    check('有寫新紀錄，成績存起來了', (await words()).some((w) => /新的最高分/.test(w)) && (await best()) >= 1284500, await best());
+    check('有寫新紀錄，成績存起來了', (await words()).some((w) => /新紀錄|新纪录/.test(w)) && (await best()) >= 1284500, await best());
     check('新紀錄有音效', (await run(() => (window as W).__rec)) === 1);
     await press('again');
     await until('playing', 20);
@@ -113,7 +113,7 @@ try {
     await run(() => { const w = (window as W).__trial.world; w.player.hp = 1; w.player.invuln = 0; const p = w.player; w.enemyShots.push({ x: p.x, y: p.y, px: p.x, py: p.y, vx: 0, vy: 0, r: 40, dead: false, age: 1 }); });
     await until('results', 60);
     await look('結算：馬上就死', 'results-empty');
-    check('沒破紀錄就不寫', !(await words()).some((w) => /新的最高分/.test(w)));
+    check('沒破紀錄就不寫', !(await words()).some((w) => /新紀錄|新纪录/.test(w)));
     if (engine === 'chromium' && g.touch) {
       // 轉方向：場地跟著變，版面重排
       await press('again');
@@ -128,7 +128,7 @@ try {
       await page.waitForTimeout(400);
       await frames(20, true);
     } else {
-      await press('leave');
+      await press('back');
       await until('title', 60);
     }
     await run(() => (window as W).__trial.home());
@@ -243,7 +243,7 @@ try {
     writeFileSync(`${OUT}/log-wild-${name}.json`, JSON.stringify({ endless: { seed: r.seed, w: r.w, h: r.h }, ship: r.ship, tune: 0, result: { score: r.score, wave: r.wave, t: r.t }, log: r.log }));
     check('照操作重播，時間、分數、波數完全一樣', w.score === r.score && w.wave === r.wave && w.t === r.t, [w.score, w.wave, w.t, r.t]);
     check('從頭打到尾，畫面上沒有多出來的敵人或特效', !left.length, left);
-    await press('leave');
+    await press('back');
     await until('title', 60);
     left = await extra(120);
     check('結算可以回首頁，場上的東西都清掉了', !left.length, left);

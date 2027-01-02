@@ -66,6 +66,10 @@ export const packJobs = (web: string, release: string, wx: string, tt: string): 
   ...mix((e, v, l, i): Item => [`塗裝 win ${e} ${v} ${SHIPS[i % 4]}`, `node scripts/cocos-paint.ts ${web} ${e} ${v} win ${l} ${SHIPS[i % 4]}`]),
   ...mix((e, v, l): Item => [`塗裝 look ${e} ${v}`, `node scripts/cocos-paint.ts ${web} ${e} ${v} look ${l}`]),
   ...[['微信', wx], ['抖音', tt]].flatMap(([n, dir], i): Item[] => ['win', 'look'].map((part) => [`塗裝 ${part} ${n}包`, `node scripts/cocos-paint.ts ${dir} chromium ${['390x844', '844x390'][i]} ${part} hans ${SHIPS[i + 1]}`])),
+  // 玩家會走的路：第一次玩、下一關、卡關、打贏頭目、舊存檔
+  ...mix((e, v, l): Item => [`玩家流程 ${e} ${v}`, `node scripts/cocos-flow.ts ${web} ${e} ${v} ${l}`]),
+  ...[['webkit', 'iphone'], ['chromium', 'android']].map(([e, v]): Item => [`玩家流程 ${v}`, `node scripts/cocos-flow.ts ${web} ${e} ${v} hans`]),
+  ...[['微信', wx], ['抖音', tt]].map(([n, dir]): Item => [`玩家流程 ${n}包`, `node scripts/cocos-flow.ts ${dir} chromium 390x844 hans`]),
   ...mix((e, v, l): Item => [`世界列表 ${e} ${v}`, `node scripts/cocos-worlds.ts ${web} ${e} ${v} ${l}`]),
   ...[['webkit', 'iphone'], ['chromium', 'android']].map(([e, v]): Item => [`世界列表 ${v}`, `node scripts/cocos-worlds.ts ${web} ${e} ${v} hans`]),
   ...[['微信', wx], ['抖音', tt]].map(([n, dir]): Item => [`世界列表 ${n}包`, `node scripts/cocos-worlds.ts ${dir} chromium 390x844 hans`]),

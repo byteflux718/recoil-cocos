@@ -100,7 +100,7 @@ const PARTS: Record<string, () => Promise<void>> = {
     await wild(4, '打到結束');
     await die('results');
     await clean('結算頁', 40);
-    await press('leave');
+    await press('back');
     await home('打到結束');
     await wild(3, '重新開始');
     await press('pause', 30);

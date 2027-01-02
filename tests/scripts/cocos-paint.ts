@@ -1,4 +1,4 @@
-// 飛船塗裝：打倒頭目拿到 → 結算直接去換 → 每一頁、關卡裡、載入畫面都是同一個樣子；還沒拿到的看得到、不能換。
+// 飛船塗裝（現在收起來，這裡打開開關測）：打倒頭目拿到 → 結算直接去換 → 每一頁、關卡裡、載入畫面都是同一個樣子；還沒拿到的看得到、不能換。
 // 用法：node scripts/cocos-paint.ts <網頁版或小遊戲包> <chromium|webkit> <尺寸> <win|look> [hant|hans] [哪艘船]；圖在 artifacts/cocos/paint-*
 //   win   還沒拿到的樣子 → 打倒夾娃娃機 → 換上 → 每一頁 → 重開
 //   look  更新前就打倒過的存檔直接有；四艘船在換船頁和關卡裡（三種受損、殘骸）
@@ -19,7 +19,7 @@ const drop = <T extends { levels: Record<string, unknown> }>(p: T): T => {
   return p;
 };
 const OLD = { version: 4, ship: who, bosses: 2, games: 60 };
-const g = await rig({ dir, engine, view, lang, store: { progress: drop(levelsDone(part === 'win' ? 19 : 20, OLD)) }, ...(engine === 'webkit' ? { hash: '' } : {}) });
+const g = await rig({ dir, engine, view, lang, paint: true, store: { progress: drop(levelsDone(part === 'win' ? 19 : 20, OLD)) }, ...(engine === 'webkit' ? { hash: '' } : {}) });
 const { page, run, frames, press, until, find } = g;
 const T = <R>(f: (t: W) => R): Promise<R> => run(`(${f.toString()})(window.__trial)` as never) as Promise<R>;
 const say = (f: (w: W) => string) => run(`(${f.toString()})(window.__trial.words[window.__trial.lang].table)` as never) as Promise<string>;

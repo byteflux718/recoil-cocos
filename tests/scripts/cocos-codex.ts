@@ -367,7 +367,7 @@ try {
     const before = await saved('progress');
     await press('settings', 40);
     await press('set-more', 40);
-    await press('done');
+    await press('back');
     await until('title', 60);
     await open();
     for (const kind of KINDS) {
@@ -388,7 +388,7 @@ try {
     await until('title', 40);
     await press('settings', 40);
     await press('set-more', 40);
-    await press('done');
+    await press('back');
     await until('title', 60);
     await open();
     await press('tab-pair', 10);

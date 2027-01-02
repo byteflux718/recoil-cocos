@@ -122,7 +122,7 @@ for (const [name, options, route] of list) {
     await silent('關掉聲音', async () => {
       await press('settings');
       await page.waitForTimeout(400);
-      await press('done');
+      await press('back');
     });
     check('按鈕變成靜音的樣子', (await icon()) === 'mute');
     if (!options.storage) check('選擇有記住', await page.evaluate(() => JSON.parse(tt.getStorageSync('recoil.prefs')).music === false));
@@ -175,13 +175,10 @@ for (const [name, options, route] of list) {
       check('換一種播法也有音樂', (await music(3000)) && (await page.evaluate(() => __trial.sound.music.route)) !== route);
     }
     await press('close');
-    await press('done');
+    await press('back');
 
     // ---------- 進到遊戲 ----------
     await press('play');
-    await until('brief');
-    await page.waitForTimeout(400);
-    await press('go');
     await until('playing');
     if (route) {
       await page.waitForTimeout(400);

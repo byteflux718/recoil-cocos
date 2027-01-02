@@ -93,9 +93,6 @@ for (const [language, lang] of [['zh_CN', 'hans'], ['zh_TW', 'hant'], ['en', 'ha
     const { press, until } = await hands(page, 'chromium', true);
     if (language !== 'en') {
       await press('play');
-      await until('brief');
-      await page.waitForTimeout(500);
-      await press('go');
       await until('playing');
       await page.waitForTimeout(600);
       const s = await page.evaluate(() => {

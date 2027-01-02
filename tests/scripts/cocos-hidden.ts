@@ -71,7 +71,7 @@ try {
   await press('set-more', 40);
   await clean('設定，管理員打開', 'admin');
   check('管理員模式的說明不提升級', !(await words()).some((w) => /升[級级]/.test(w)));
-  await press('done');
+  await press('back');
   await until('title', 60);
   await press('ship');
   await until('ships', 50);
@@ -80,7 +80,7 @@ try {
   await until('title', 60);
   await press('settings', 40);
   await press('set-more', 40);
-  await press('done');
+  await press('back');
   await until('title', 60);
 
   await run(() => (window as W).__trial.startLevel('w1-2'));

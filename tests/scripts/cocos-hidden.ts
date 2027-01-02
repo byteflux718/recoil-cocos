@@ -44,7 +44,7 @@ try {
   await clean('首頁', 'home');
   const had = await T((t) => t.kept);
   check('首頁的船按鈕沒有買得起的紅點', !(await T((t) => t.shows('news', 'button:ship'))));
-  check('沒有升級的最高分才算數', (await words()).some((w) => w.includes('4,321')), await words());
+  check('最高分只有一個：以前帶升級打的也算，取最大的', (await words()).some((w) => w.includes('54,320')) && !(await words()).some((w) => /(^|\D)4,321/.test(w)), await words());
   await press('ship');
   await until('ships', 50);
   for (const id of ['comet', 'puck', 'flare', 'hammer']) {

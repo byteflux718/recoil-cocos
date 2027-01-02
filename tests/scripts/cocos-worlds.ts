@@ -53,6 +53,8 @@ function tools(g: G, title: string) {
       const b = all.find((q) => q.text === id)!;
       return all.filter((q) => q.name === 'text' && q.x > b.x && q.x + q.w < b.x + b.w && q.y > b.y - 1 && q.y + q.h < b.y + b.h + 1).map((q) => q.text.replaceAll('\n', '')).join(' ');
     },
+    /** 這張卡片寫著打到哪裡。窄的卡片放不下兩塊牌子，進行中和已完成只寫星星 */
+    state: async (id: string, text: string, k: 'going' | 'done' | 'waiting') => text.includes(await say(k)) || (await boxes()).find((q) => q.text === id)!.w < 150,
     /** 「第 2 世界開放了」浮在上面時，不能蓋到任何關卡、編號、按鈕，也不能超出畫面 */
     aside: async (where: string) => {
       const all = await boxes();
@@ -147,7 +149,7 @@ await visit('新玩家', {}, async (g, t) => {
   await t.look('世界列表', '0-list');
   check('列表的張數和資料一樣，後面的世界鎖著', (await t.buttons()).filter((b) => b.startsWith('world')).join() === 'world1,world2-locked,world3-locked,world4-locked,world5-locked');
   const [one, two] = [await t.card('world1'), await t.card('world2-locked')];
-  check('第一世界寫著進行中和星星', one.includes(await t.say('going')) && one.includes(stars(0, first)), one);
+  check('第一世界寫著進行中和星星', (await t.state('world1', one, 'going')) && one.includes(stars(0, first)), one);
   check('第二世界寫著還沒開放和開放條件，不寫星星', two.includes(await t.say('locked')) && two.replace(/\s/g, '').includes((await t.say('unlock')).replace(/\s/g, '')) && !two.includes('★'), two);
   await t.press('world2-locked');
   await t.frames(30, true);
@@ -176,7 +178,7 @@ await visit('打到一半', { progress: levelsDone(9, { version: 4, bosses: 0 })
   check('主按鈕寫著第 10 關', await t.has('1-10'));
   await t.to('worlds', 'worlds');
   const one = await t.card('world1');
-  check('第一世界的星星數和進行中', one.includes(stars(9, first)) && one.includes(await t.say('going')), one);
+  check('第一世界的星星數和進行中', one.includes(stars(9, first)) && (await t.state('world1', one, 'going')), one);
   // 側滑、切到背景、實體返回鍵
   await t.swipe('world1');
   check('從邊緣滑進來不會誤開世界', (await t.phase()) === 'worlds');
@@ -214,7 +216,7 @@ await visit('打到一半', { progress: levelsDone(9, { version: 4, bosses: 0 })
   await t.frames(300);
   await t.to('back', 'worlds');
   const [a, b] = [await t.card('world1'), await t.card('world2')];
-  check('列表：第一世界已完成，第二世界看過了，寫進行中', a.includes(await t.say('done')) && b.includes(await t.say('going')), [a, b]);
+  check('列表：第一世界已完成，第二世界看過了，寫進行中', (await t.state('world1', a, 'done')) && (await t.state('world2', b, 'going')), [a, b]);
 });
 
 // ---------- 0.8.0 的舊存檔，已經打倒第一世界的頭目 ----------
@@ -265,7 +267,7 @@ await visit('過了 2-3 的存檔', { progress: { ...old, levels: { ...old.level
   await t.until('title', 60);
   await t.to('worlds', 'worlds');
   const b = await t.card('world2');
-  check('世界列表：第二世界寫進行中，星星沒少', b.includes(await t.say('going')) && b.includes(stars(5, second)), b);
+  check('世界列表：第二世界寫進行中，星星沒少', (await t.state('world2', b, 'going')) && b.includes(stars(5, second)), b);
   await t.to('world2', 'map');
   check('不會再說一次第二世界開了', !(await t.toast('opened')));
   await t.look('第二世界', 'three-map');
@@ -296,7 +298,7 @@ for (const [no, scene, boss] of [[3, 'deep', '夾娃娃機'], [4, 'page', '提�
     await t.look('首頁', `${scene}-home`);
     await t.to('worlds', 'worlds');
     const [b, c] = [await t.card(`world${no - 1}`), await t.card(`world${no}`)];
-    check(`列表：${had}已完成，${name}新開放`, b.includes(await t.say('done')) && c.includes(await t.say('fresh')), [b, c]);
+    check(`列表：${had}已完成，${name}新開放`, (await t.state(`world${no - 1}`, b, 'done')) && c.includes(await t.say('fresh')), [b, c]);
     await t.look(`${no} 個世界`, `${scene}-list`);
     // 圖在分包裡，等它下載好
     for (let i = 0; i < 100 && !(await t.T((q) => q.more?.ready ?? true)); i++) {
@@ -355,7 +357,7 @@ await visit('全部過關', { progress: levelsDone(all, { version: 4, bosses: 3,
   await t.to('back', 'worlds');
   const last = worlds[worlds.length - 1]!;
   const [a, b] = [await t.card(`world${worlds.length - 1}`), await t.card(`world${worlds.length}`)];
-  check('倒數第二個世界已完成；最後一個十關都做好就是已完成，不然寫等新關卡', a.includes(await t.say('done')) && b.includes(await t.say(last.levels.length === last.total ? 'done' : 'waiting')) && b.includes(stars(last.levels.length, last)), [a, b]);
+  check('倒數第二個世界已完成；最後一個十關都做好就是已完成，不然寫等新關卡', (await t.state(`world${worlds.length - 1}`, a, 'done')) && (await t.state(`world${worlds.length}`, b, last.levels.length === last.total ? 'done' : 'waiting')) && b.includes(stars(last.levels.length, last)), [a, b]);
   await t.look('世界列表', 'all-list');
   await t.to('back', 'title');
 
@@ -372,11 +374,14 @@ await visit('全部過關', { progress: levelsDone(all, { version: 4, bosses: 3,
   check('十二個世界都有卡片', (await t.buttons()).filter((b) => /^world\d+$/.test(b)).length === 12);
   await t.look('十二個世界', 'many');
   const way = side ? 'x' : 'y';
+  // 大螢幕十二張都放得下，就不用捲
+  const end12 = await at('world12');
+  const fits = end12.x + end12.w <= g.width && end12.y + end12.h <= g.height;
   // 一開始在正在玩的世界；往後拖
   const [dx, dy] = side ? [-g.width * 0.4, 0] : [0, -g.height * 0.36];
   await t.drag(dx, dy);
   const x1 = await at('world1');
-  check('拖得動，而且不會誤開世界', (await t.phase()) === 'worlds' && x1[way] < x0[way] - 60, [x0[way], x1[way]]);
+  check('拖得動，而且不會誤開世界', (await t.phase()) === 'worlds' && (fits || x1[way] < x0[way] - 60), [fits, x0[way], x1[way]]);
   await t.look('捲到中間');
   // 直的列表橫著拖（橫的列表直著拖）：不動，也不開
   await t.drag(side ? 0 : g.width * 0.4, side ? -g.height * 0.3 : 0);
@@ -403,7 +408,7 @@ await visit('全部過關', { progress: levelsDone(all, { version: 4, bosses: 3,
     await g.page.mouse.wheel(0, 300);
     await g.settle();
     await t.frames(40, true);
-    check('滾輪也捲得動', Math.abs((await at('world1'))[way] - w0) > 20, [w0, (await at('world1'))[way]]);
+    check('滾輪也捲得動', fits || Math.abs((await at('world1'))[way] - w0) > 20, [w0, (await at('world1'))[way]]);
   }
 });
 

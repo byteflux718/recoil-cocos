@@ -111,6 +111,8 @@ async function win(): Promise<void> {
   await tidy('換上', '5-worn');
   await same('換船頁的卡片', `button:ship-${who}`, who, '-tent');
   await press('back');
+  await until('map', 60);
+  await run(() => (window as W).__trial.home());
   await until('title', 60);
   await same('首頁的按鈕', 'button:ship', who, '-tent');
   await same('首頁示範的船', 'field', who, '-tent');

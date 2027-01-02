@@ -52,6 +52,8 @@ const put = ([x, y]: At): Promise<void> => g.run(([x, y]: W) => {
   const { world: w } = (window as W).__trial;
   Object.assign(w.player, { x, y, px: x, py: y, vx: 0, vy: 0, hp: w.player.maxHp, invuln: 0 });
 }, [x, y]) as Promise<void>;
+/** 當作這一回合已經試了兩次沒成功 */
+const stuck = () => g.run(() => { (window as W).__trial.world.boss.boss.eraser.tries = 2; });
 const foe = () => T((t) => [t.world.boss.x, t.world.boss.y] as [number, number]) as Promise<At>;
 const inked = () => T((t) => t.world.crayon.strokes.length) as Promise<number>;
 /** 朝場地的這裡瞄準、開火 */
@@ -167,6 +169,8 @@ async function first(): Promise<void> {
   // 直接打牠：彈開，說要怎麼做
   await wait('prowl');
   const life = await T((t) => t.world.boss.hp);
+  // 試了兩次都沒成功才多說這一句
+  await stuck();
   const [x, y] = await foe();
   await put([x, y + (y < 280 ? 130 : -130)]);
   await hold([x, y]);
@@ -179,7 +183,7 @@ async function first(): Promise<void> {
 
   await put(REST);
   await wait('prowl', 16);
-  check('第二回合說屑屑怎麼擋', await advice('crumbs'));
+  check('第二回合不插嘴，屑屑怎麼擋等卡住再說', !(await has(await say('(w) => w.advice.crumbs[0]'))));
   check('第二回合擦夠了', await feed(async () => LOOP, 1, '08-two'));
 
   await put(REST);
@@ -232,6 +236,7 @@ async function second(): Promise<void> {
     const [x, y] = await foe();
     return [[x < 520 ? x + 90 : x - 90, y], [520, y < 280 ? 440 : 120]];
   };
+  await stuck();
   check('線沒有通到洞：停住，說怎麼畫', (await trick('chew', short, 6)) && (await round()) === 3 && (await advice('halt')));
   await look('停住了', '23-halt');
   const fell = await trick('slip', () => toward([1034, 280]), 2);
@@ -243,7 +248,7 @@ async function second(): Promise<void> {
   await look('從對面爬回來', '26-back');
 
   await wait('prowl', 16);
-  check('第五回合：洞被貼住，說再擦一個', await advice('tape'));
+  check('第五回合不插嘴，膠帶等卡住再說', !(await has(await say('(w) => w.advice.tape[0]'))));
   await look('膠帶', '27-tape');
   check('再擦出一對新的洞', (await trick('grind', () => toward([520, 554]), 30)) && (await wait('chew', 14)) && (await T((t) => t.world.crayon.holes.some((h: W) => !h.shut && !h.flat))));
   await look('新的洞', '28-again');

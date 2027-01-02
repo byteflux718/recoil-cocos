@@ -58,7 +58,7 @@ try {
   await until('title', 60);
   await press('codex');
   await until('codex', 50);
-  for (const k of ['foe', 'card', 'pair', 'ship']) if (await g.find(`tab-${k}`)) {
+  for (const k of ['book', 'card', 'ship']) {
     await press(`tab-${k}`);
     await frames(20, true);
     await clean(`圖鑑 ${k}`);

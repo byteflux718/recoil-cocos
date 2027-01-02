@@ -180,6 +180,8 @@ export const inspect = (page) => page.evaluate(() => {
   all = all.filter((b) => b.layer !== 'toast' && !/^[+-]?\d+$/.test(b.layer === 'field' ? b.text : ''));
   // 整頁的介面蓋在遊戲資訊上面時，只看上面那一層
   if (all.some((b) => b.layer === 'pages')) all = all.filter((b) => b.layer !== 'hud-layer');
+  // 圖鑑放大的那一張也是
+  if (all.some((b) => b.layer === 'peek')) all = all.filter((b) => b.layer === 'peek');
   const hit = (a, b, pad) => a.x + pad < b.x + b.w && b.x + pad < a.x + a.w && a.y + pad < b.y + b.h && b.y + pad < a.y + a.h;
   const within = (a, b) => a.x >= b.x - 1 && a.y >= b.y - 1 && a.x + a.w <= b.x + b.w + 1 && a.y + a.h <= b.y + b.h + 1;
   const text = all.filter((b) => b.name === 'text');

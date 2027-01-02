@@ -87,11 +87,11 @@ export const packJobs = (web: string, release: string, wx: string, tt: string): 
   // 每艘船的每一級都用真的觸控打過一關，再拿 src/sim 重播
   ...SHIPS.flatMap((ship, i) => [1, 2, 3].map((n): Item => [`升級實打 ${ship} ${n}`, `TUNE=${n} node scripts/cocos-levels.ts ${web} ${ENGINES[(i + n) % 2]} ${['390x844', '844x390', '367x646'][(i + n) % 3]} ${TRY[ship]![n - 1]} hant ${ship}`])),
   // 強化組合和圖鑑
-  ...['look', 'pairs', 'play', 'admin'].flatMap((part) => mix((e, v, l): Item => [`圖鑑 ${part} ${e} ${v}`, `node scripts/cocos-codex.ts ${web} ${e} ${v} ${part} ${l}`])),
-  ...['look', 'pairs'].flatMap((part) => [['webkit', 'iphone'], ['chromium', 'android']].map(([e, v]): Item => [`圖鑑 ${part} ${v}`, `node scripts/cocos-codex.ts ${web} ${e} ${v} ${part} hans`])),
+  ...['look', 'album', 'paste', 'pairs', 'play', 'admin'].flatMap((part) => mix((e, v, l): Item => [`圖鑑 ${part} ${e} ${v}`, `node scripts/cocos-codex.ts ${web} ${e} ${v} ${part} ${l}`])),
+  ...['look', 'album', 'paste', 'pairs'].flatMap((part) => [['webkit', 'iphone'], ['chromium', 'android']].map(([e, v]): Item => [`圖鑑 ${part} ${v}`, `node scripts/cocos-codex.ts ${web} ${e} ${v} ${part} hans`])),
   // 六組在四艘船上都要看得到效果；comet 上面做過了
   ...SHIPS.slice(1).map((ship, i): Item => [`圖鑑 pairs ${ship}`, `node scripts/cocos-codex.ts ${web} ${ENGINES[i % 2]} ${VIEWS[i]} pairs hant ${ship}`]),
-  ...[['微信', wx], ['抖音', tt]].flatMap(([n, dir]): Item[] => ['pairs', 'play'].map((part) => [`圖鑑 ${part} ${n}包`, `node scripts/cocos-codex.ts ${dir} chromium 390x844 ${part} hans`])),
+  ...[['微信', wx], ['抖音', tt]].flatMap(([n, dir]): Item[] => ['look', 'paste', 'pairs', 'play'].map((part) => [`圖鑑 ${part} ${n}包`, `node scripts/cocos-codex.ts ${dir} chromium 390x844 ${part} hans`])),
   ...VIEWS.flatMap((v, i): Item[] => [[`管理員 ${v}`, `node scripts/cocos-admin.ts ${web} ${ENGINES[i % 2]} ${v} test hans`], [`正式版沒有管理員 ${v}`, `node scripts/cocos-admin.ts ${release} ${ENGINES[i % 2]} ${v} release hans`]]),
   ...ENGINES.flatMap((e): Item[] => [
     [`滑鼠兩鍵 ${e}`, `node scripts/cocos-mouse.ts ${web} ${e}`],

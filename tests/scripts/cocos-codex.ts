@@ -1,6 +1,8 @@
-// 強化組合和圖鑑：選卡提示、湊成、效果、結算、圖鑑四頁、新標記、舊存檔補上、管理員隔離。
-// 用法：node scripts/cocos-codex.ts <網頁版或微信、抖音包> <chromium|webkit> <尺寸> <look|pairs|play|admin> [hant|hans] [船]
-//   look   首頁、圖鑑四頁（全新、收集一半、全部）的排版和截圖
+// 強化組合和圖鑑：選卡提示、湊成、效果、結算、貼紙簿、新標記、舊存檔補上、管理員隔離。
+// 用法：node scripts/cocos-codex.ts <網頁版或微信、抖音包> <chromium|webkit> <尺寸> <look|album|paste|pairs|play|admin> [hant|hans] [船]
+//   look   首頁、圖鑑（全新、收集一半、全部過關的舊存檔）每一頁的排版和截圖，新標記、左右滑、按鈕、轉方向
+//   album  全部收集到：每一張都放大看，次數是最大的數字也不能超出去
+//   paste  第一次打倒頭目：把大貼紙貼上去、跳過、第二次不再演；圖還沒下載好時照樣看得到結算和圖鑑
 //   pairs  六種組合各擺一個場面，看效果有沒有出現、畫面有沒有擋住、提示的排版
 //   play   用真的觸控或滑鼠選兩張卡湊成一組，結算寫出來，圖鑑看得到，標記看過就消失，重開還在
 //   admin  管理員看得到全部，正常進度一個字都不變（只有測試版）
@@ -27,7 +29,7 @@ const name = `${apiOf(dir!) ? `${apiOf(dir!)}-` : ''}${engine}-${view}-${lang}${
 const { check, end } = judge(`${name} 圖鑑 ${part}`);
 /** 0.6.0 存的樣子：過了九關、挑戰到第 4 波，還沒有圖鑑。確定遇過的是四種敵人，兩艘船是過關解鎖的 */
 const old = { ...levelsDone(9, { ship, wave: 4, bosses: 0, plays: { comet: 7, puck: 2, flare: 0, hammer: 0 }, kept: ship === 'comet' ? [] : [ship] }), version: 3, best: { 4: 1200 }, earned: {}, bought: [], tops: { '4-comet-0': 1200 } };
-const g = await rig({ dir: dir!, engine: engine!, view: view!, lang, store: { gift: '1', ...(part === 'look' ? {} : { progress: old }) }, dpr: Number(process.env.DPR ?? 1) });
+const g = await rig({ dir: dir!, engine: engine!, view: view!, lang, store: { gift: '1', ...(part === 'look' || part === 'album' ? {} : { progress: part === 'paste' ? levelsDone(9, { version: 4, bosses: 0, games: 20 }) : old }) }, dpr: Number(process.env.DPR ?? 1), paste: part === 'paste' });
 const { page, run, frames, press, until, words, saved, find, problems, site, extra } = g;
 const T = <R>(fn: (t: W) => R) => run(new Function(`return (${fn.toString()})(window.__trial)`) as W) as Promise<R>;
 const shot = (tag: string) => page.screenshot({ path: `${OUT}/codex-${name}-${tag}.png` });
@@ -39,8 +41,17 @@ const look = async (where: string, tag = '') => {
 const kept = async () => JSON.parse((await saved('progress'))!) as W;
 const has = async (w: string) => (await words()).some((q) => q.replaceAll('\n', '').includes(w));
 const say = (await run((l) => { const { pair, codex } = (window as W).__trial.words[l].table; return { pair: Object.fromEntries(Object.entries(pair).map(([k, v]: W) => [k, v[0]])), joined: codex.joined(''), news: codex.news('', 0), unknown: codex.unknown, made: codex.made(1), before: '' }; }, lang)) as { pair: Record<PairId, string>; joined: string; news: string; unknown: string; made: string };
-const KINDS = ['foe', 'card', 'pair', 'ship'] as const;
-const ITEMS = { foe: ['seeker', 'gunner', 'splitter', 'mini', 'moth', 'helm', 'blot', 'snip', 'tin', 'brass', 'boss', 'claw', 'angler', 'eraser', 'cuckoo'], card: ['scatter', 'ricochet', 'tail', 'ram', 'trail', 'mine', 'brake', 'cannon', 'seek', 'hull'], pair: PAIR_IDS, ship: ['comet', 'puck', 'flare', 'hammer'] };
+/** 貼紙簿五頁各有哪些，頭目是最後一個 */
+const PAGES = [
+  ['foe-seeker', 'foe-gunner', 'foe-splitter', 'foe-mini', 'pal-cargo', 'foe-boss'],
+  ['pal-float', 'pal-cannon', 'pal-wheel', 'pal-bear', 'pal-cat', 'foe-claw'],
+  ['foe-moth', 'foe-helm', 'pal-whale', 'pal-jelly', 'pal-clam', 'pal-fry', 'foe-angler'],
+  ['foe-blot', 'foe-snip', 'pal-dragon', 'pal-scrawl', 'pal-worm', 'pal-kid', 'foe-eraser'],
+  ['foe-tin', 'foe-brass', 'pal-alarm', 'pal-past', 'pal-bird', 'foe-cuckoo'],
+];
+const ITEMS = { card: ['scatter', 'ricochet', 'tail', 'ram', 'trail', 'mine', 'brake', 'cannon', 'seek', 'hull'], pair: PAIR_IDS, ship: ['comet', 'puck', 'flare', 'hammer'] };
+const SIDE = { card: [...ITEMS.card.map((k) => `card-${k}`), ...PAIR_IDS.map((k) => `pair-${k}`)], ship: ITEMS.ship.map((k) => `ship-${k}`) };
+const bare = (key: string) => key.slice(key.indexOf('-') + 1);
 /** 首頁的圖鑑鈕上有沒有標記；換船鈕也有自己的 */
 const marks = () => T((t) => t.shows('news', 'button:codex'));
 const open = async () => {
@@ -53,20 +64,70 @@ const start = async () => {
   await run(() => { (window as W).__trial.world.player.invuln = 1e9; });
 };
 
-/** 翻過四頁，每一頁的每一格都點一下 */
-async function pages(tag: string, all: boolean): Promise<void> {
-  for (const kind of KINDS) {
-    await press(`tab-${kind}`, 12);
-    check(`${tag} ${kind}：每一項都有一格`, (await Promise.all(ITEMS[kind].map((id) => find(`item-${id}`)))).every(Boolean));
-    await look(`${tag} ${kind}`, `${tag}-${kind}`);
-    for (const id of all ? ITEMS[kind] : ITEMS[kind].slice(-1)) {
-      await press(`item-${id}`, 3);
-      const bad = (await inspect(page)) as string[];
-      if (bad.length) check(`${tag} ${kind} ${id}：排版`, false, bad.slice(0, 6));
-    }
-    if (all) await shot(`${tag}-${kind}-last`);
+/** 貼紙簿現在是第幾頁，看紙上的標題 */
+const pageNo = async () => Number((await words()).map((w) => /^第 (\d) 世界/.exec(w)?.[1]).find(Boolean) ?? 0);
+/** 貼紙簿翻到第 no 頁 */
+const leafTo = async (no: number) => {
+  for (let i = 0; i < 6; i++) {
+    const now = await pageNo();
+    if (now === no) return;
+    await press(now < no ? 'next' : 'prev', 24);
+  }
+};
+/** 一組：每一張都有一格，而且真的點得到 */
+const listed = async (where: string, keys: readonly string[]) => check(`${where}：每一張都有一格`, (await Promise.all(keys.map((k) => find(`item-${bare(k)}`)))).every((q) => q && q.x > 0), keys);
+/** 放大看一張再收起來 */
+const peek = async (where: string, key: string, tag = '') => {
+  await press(`item-${bare(key)}`, 24);
+  const bad = (await inspect(page)) as string[];
+  const up = await find('shut');
+  if (bad.length || !up || tag) check(`${where} 放大 ${key}：看得到、排版`, !bad.length && Boolean(up), bad.slice(0, 6));
+  if (tag) await shot(tag);
+  await press('shut', 4);
+  if (await find('shut')) check(`${where} ${key}：收得起來`, false);
+};
+/** 每一頁都看。which 是哪幾張要放大，deep 是每一頁放大那一張也要截圖 */
+async function pages(tag: string, which: (keys: readonly string[]) => readonly string[]): Promise<void> {
+  await press('tab-book', 20);
+  for (const [i, keys] of PAGES.entries()) {
+    await leafTo(i + 1);
+    // 第一次翻到的那一頁要等圖讀好
+    await page.waitForTimeout(i ? 60 : 500);
+    await frames(24, true);
+    await listed(`${tag} 第 ${i + 1} 頁`, keys);
+    await look(`${tag} 第 ${i + 1} 頁`, `${tag}-world${i + 1}`);
+    for (const k of which(keys)) await peek(tag, k, k === which(keys).at(-1) ? `${tag}-peek${i + 1}` : '');
+  }
+  for (const tab of ['card', 'ship'] as const) {
+    await press(`tab-${tab}`, 20);
+    await page.waitForTimeout(60);
+    await frames(24, true);
+    await listed(`${tag} ${tab}`, SIDE[tab]);
+    await look(`${tag} ${tab}`, `${tag}-${tab}`);
+    for (const k of which(SIDE[tab])) await peek(tag, k, k === which(SIDE[tab]).at(-1) ? `${tag}-peek-${tab}` : '');
   }
 }
+/** 在紙上左右滑 */
+const slide = async (dx: number, from?: { x: number; y: number }) => {
+  const [x, y] = from ? [from.x, from.y] : [g.width * (dx < 0 ? 0.75 : 0.35), g.height * 0.55];
+  if (g.f) await g.f.down(x, y);
+  else {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+  }
+  await g.settle();
+  for (let i = 1; i <= 5; i++) {
+    if (g.f) await g.f.move(x + (dx * i) / 5, y);
+    else await page.mouse.move(x + (dx * i) / 5, y);
+    await g.settle();
+    await frames(2, true);
+    if (i === 3 && Math.abs(dx) > 80) await shot(`slide${dx < 0 ? '-next' : '-prev'}`);
+  }
+  if (g.f) await g.f.up(x + dx, y);
+  else await page.mouse.up();
+  await g.settle();
+  await frames(24, true);
+};
 
 /** 場上擺幾個敵人，位置是離船多遠 */
 const foes = (list: [number, number, string?][], hp = 3) => run(([l, h]) => {
@@ -209,9 +270,9 @@ try {
     await look('全新的首頁', 'home-new');
     check('全新的玩家：圖鑑沒有新標記', !(await marks()));
     await open();
-    await pages('new', false);
+    await pages('new', (keys) => [keys[0]!, keys.at(-1)!]);
     // 收集一半，有的還沒看過
-    const some = { codex: ['foe-seeker', 'foe-gunner', 'foe-boss', 'card-scatter', 'card-ricochet', 'card-hull', 'card-seek', 'pair-pinball', 'pair-moons'], viewed: ['foe-seeker', 'card-scatter', 'pair-moons'], counts: { 'a-foe-seeker': 1234, 'b-foe-seeker': 100, 'a-card-scatter': 12, 'a-pair-pinball': 3, 'a-foe-boss': 2 } };
+    const some = { codex: ['foe-seeker', 'foe-gunner', 'foe-boss', 'pal-cargo', 'pal-float', 'pal-bear', 'foe-blot', 'foe-snip', 'pal-dragon', 'pal-scrawl', 'pal-kid', 'card-scatter', 'card-ricochet', 'card-hull', 'card-seek', 'pair-pinball', 'pair-moons'], viewed: ['foe-seeker', 'card-scatter', 'pair-moons'], counts: { 'a-foe-seeker': 1234, 'b-foe-seeker': 100, 'a-card-scatter': 12, 'a-pair-pinball': 3, 'a-foe-boss': 2, 'a-pal-kid': 4 } };
     await press('back');
     await until('title', 40);
     await run((o) => Object.assign((window as W).__trial.using, o), some);
@@ -220,29 +281,130 @@ try {
     check('有新東西：首頁的圖鑑鈕有標記', await marks());
     await look('有標記的首頁', 'home-mark');
     await open();
-    await pages('some', false);
-    await press('back');
-    await until('title', 40);
-    check('四類都看過，標記就消失', !(await marks()));
-    // 全部收集到
-    await run(([items, kinds]) => {
-      const p = (window as W).__trial.using;
-      p.codex = kinds.slice(0, 3).flatMap((k: string) => items[k].map((id: string) => `${k}-${id}`));
-      p.viewed = [];
-      p.kept = items.ship;
-      p.plays = { comet: 1234, puck: 88, flare: 5, hammer: 0 };
-      p.counts = Object.fromEntries(p.codex.map((k: string, i: number) => [`a-${k}`, i % 3 ? i * 37 : 123456]));
-    }, [ITEMS, KINDS]);
-    await open();
-    await pages('all', true);
+    check('打開就翻到有新貼紙的那一頁', (await pageNo()) === 1 && (await T((t) => t.shows('news', 'button:item-gunner'))) && !(await T((t) => t.shows('news', 'button:item-seeker'))));
+    await pages('some', () => []);
+    // 左右滑、箭頭、在貼紙上開始滑
+    await press('tab-book', 20);
+    await leafTo(2);
+    await slide(-150);
+    check('往左滑：下一頁', (await pageNo()) === 3);
+    await slide(150);
+    check('往右滑：上一頁', (await pageNo()) === 2);
+    await slide(-26);
+    check('只滑一點點：留在同一頁', (await pageNo()) === 2);
+    const on = (await find('item-float'))!;
+    await slide(-130, on);
+    check('從貼紙上開始滑：翻頁，不會打開那一張', (await pageNo()) === 3 && !(await find('shut')));
+    await leafTo(1);
+    await slide(160);
+    check('第一頁再往前：彈回來', (await pageNo()) === 1 && !(await find('prev')));
+    await leafTo(5);
+    check('最後一頁沒有下一頁', !(await find('next')));
+    if (!g.touch) {
+      await page.keyboard.press('ArrowLeft');
+      await g.settle();
+      await frames(24, true);
+      check('鍵盤的左鍵翻頁', (await pageNo()) === 4);
+    }
+    await leafTo(4);
+    await press('item-dragon', 20);
+    await page.keyboard.press('Escape');
+    await g.settle();
+    await frames(6, true);
+    check('返回鍵先收起放大的那一張', (await T((t) => t.phase)) === 'codex' && !(await find('shut')));
     if (g.touch) {
+      await press('item-dragon', 20);
       await page.setViewportSize({ width: g.height, height: g.width });
-      // 瀏覽器晚一點才會通知大小變了
-      await page.waitForTimeout(300);
+      // 引擎在轉方向半秒後還會再通知一次大小，那時會重畫
+      await page.waitForTimeout(900);
       await g.settle();
       await frames(30, true);
-      await look('轉方向', 'turned');
+      check('轉方向：還在同一頁、同一張', (await pageNo()) === 4 && Boolean(await find('shut')));
+      await look('轉方向', 'turned-peek');
+      await press('shut', 10);
+      await look('轉方向，收起來之後', 'turned');
+      await page.setViewportSize({ width: g.width, height: g.height });
+      await page.waitForTimeout(900);
+      await g.settle();
+      await frames(30, true);
     }
+    await press('back');
+    await until('title', 40);
+    check('三頁都看過，標記就消失', !(await marks()));
+  } else if (part === 'album') {
+    await run((codex) => {
+      const p = (window as W).__trial.using;
+      p.codex = codex;
+      p.viewed = [...codex];
+      p.kept = ['comet', 'puck', 'flare', 'hammer'];
+      p.plays = { comet: 9007199254740991, puck: 88, flare: 5, hammer: 0 };
+      p.counts = Object.fromEntries(codex.map((k: string, i: number) => [`a-${k}`, i % 3 ? i * 3700 : 9007199254740991]));
+    }, [...PAGES.flat(), ...SIDE.card]);
+    await open();
+    await pages('all', (keys) => keys);
+    check('全部收集到：沒有問號', !(await has(say.unknown)));
+  } else if (part === 'paste') {
+    /** 進頭目關，把牠打到剩一點點，再真的開槍打倒 */
+    const beat = async () => {
+      await run(() => (window as W).__trial.startLevel('w1-10'));
+      await until('playing', 90);
+      await frames(200);
+      for (let i = 0; i < 40 && !(await T((t) => Boolean(t.world.boss))); i++) await frames(10);
+      await run(() => { const { world: w } = (window as W).__trial; w.player.invuln = 1e9; w.boss.hp = Math.min(w.boss.hp, 1); });
+      for (let i = 0; i < 30 && !(await T((t) => !t.world.boss || t.world.boss.hp <= 0)); i++) {
+        const [dx, dy] = (await run(() => {
+          const { world: w, toScreen } = (window as W).__trial;
+          const e = w.boss;
+          const d = Math.hypot(e.x - w.player.x, e.y - w.player.y) || 1;
+          if (d > 260) Object.assign(w.player, { x: e.x - 220, y: e.y, px: e.x - 220, py: e.y, vx: 0, vy: 0 });
+          const [a, b] = [toScreen(w.player.x, w.player.y), toScreen(e.x, e.y)];
+          const q = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+          return [(b.x - a.x) / q, (b.y - a.y) / q];
+        })) as [number, number];
+        const off = await fire(dx, dy);
+        await frames(14);
+        await off();
+      }
+    };
+    // 真人打一場頭目至少幾十秒，貼紙早就讀好了；這裡幾秒就打完，所以先等分包
+    for (let i = 0; i < 60 && !(await T((t) => t.more.ready)); i++) {
+      await page.waitForTimeout(250);
+      await frames(1, true);
+    }
+    const pasting = () => T((t) => t.shows('big', 'paste') || t.shows('paste'));
+    await beat();
+    await until('verdict', 1);
+    check('第一次打倒頭目：先演貼貼紙', await pasting());
+    for (const n of [6, 10, 8, 8, 6, 14]) {
+      await frames(n, true);
+      await shot(`paste-${String(n).padStart(2, '0')}-${await T((t) => Math.round(t.phaseT * 100))}`);
+    }
+    const bad = (await inspect(page)) as string[];
+    check('貼貼紙：排版', !bad.length, bad.slice(0, 6));
+    await frames(70, true);
+    check('演完換成結算', !(await pasting()) && Boolean(await find('main')));
+    await look('打倒頭目的結算', 'paste-verdict');
+    check('結算說有新貼紙', await has(say.news), await words());
+    await run(() => (window as W).__trial.home());
+    await until('title', 40);
+    await open();
+    check('圖鑑打開就是那一頁，大貼紙在上面', (await pageNo()) === 1 && (await T((t) => t.shows('news', 'button:item-boss'))));
+    await look('貼好的那一頁', 'paste-book');
+    await press('back');
+    await until('title', 40);
+    await beat();
+    await until('verdict', 20);
+    check('第二次打倒：直接出結算', !(await pasting()) && Boolean(await find('main')));
+    // 沒有紀錄時再打一次，點一下就跳過
+    await run(() => { const p = (window as W).__trial.using; p.bosses = 0; delete p.levels['w1-10']; p.codex = p.codex.filter((k: string) => k !== 'foe-boss'); });
+    await beat();
+    await until('verdict', 12);
+    check('再演一次', await pasting());
+    await g.tap(g.width / 2, g.height / 2);
+    await frames(4, true);
+    check('點一下馬上收掉', !(await pasting()));
+    await frames(40, true);
+    check('點一下就跳過', !(await pasting()) && Boolean(await find('main')));
   } else if (part === 'pairs') {
     for (const id of PAIR_IDS) {
       await start();
@@ -351,11 +513,12 @@ try {
     await until('title', 40);
     check('首頁的圖鑑鈕有標記', await marks());
     await open();
-    await press('tab-pair', 12);
-    await press('item-chain', 8);
+    await press('tab-card', 12);
+    await press('item-chain', 20);
     check('圖鑑看得到「連環炮」和次數', (await has(say.pair.chain)) && (await has(say.made)));
     await look('圖鑑的組合', 'play-codex');
-    for (const k of ['card', 'foe', 'ship']) await press(`tab-${k}`, 12);
+    await press('shut', 4);
+    for (const k of ['book', 'ship']) await press(`tab-${k}`, 12);
     await press('back');
     await until('title', 40);
     check('看過就沒有標記', !(await marks()));
@@ -370,10 +533,15 @@ try {
     await press('back');
     await until('title', 60);
     await open();
-    for (const kind of KINDS) {
-      await press(`tab-${kind}`, 10);
-      check(`管理員看得到全部：${kind}`, !(await has(say.unknown)));
-      await look(`管理員 ${kind}`, `admin-${kind}`);
+    for (let no = 1; no <= 5; no++) {
+      await leafTo(no);
+      check(`管理員看得到全部：第 ${no} 頁`, !(await has(say.unknown)));
+      await look(`管理員 第 ${no} 頁`, `admin-world${no}`);
+    }
+    for (const tab of ['card', 'ship']) {
+      await press(`tab-${tab}`, 10);
+      check(`管理員看得到全部：${tab}`, !(await has(say.unknown)));
+      await look(`管理員 ${tab}`, `admin-${tab}`);
     }
     await press('back');
     await until('title', 40);
@@ -391,7 +559,7 @@ try {
     await press('back');
     await until('title', 60);
     await open();
-    await press('tab-pair', 10);
+    await press('tab-card', 10);
     check('關掉管理員：組合又是沒收集到的樣子，也沒有寫進去', (await has(say.unknown)) && !(await kept()).codex?.some((k: string) => k.startsWith('pair')));
   }
   check('沒有錯誤、警告、對外請求、找不到的檔案', !problems.length && !site.missing.length, [...problems.slice(0, 4), ...site.missing]);

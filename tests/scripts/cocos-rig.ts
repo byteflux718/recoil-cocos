@@ -11,7 +11,7 @@ import { EXTRA, finger, launch, serve, VIEWS } from '../cocos/ci/kit.mjs';
 // @ts-expect-error 同上
 import { sandbox } from '../cocos/ci/sandbox.mjs';
 type W = any;
-export interface Options { dir: string; engine: string; view: string; lang?: string; store?: Record<string, unknown>; script?: string; hash?: string; dpr?: number; /** 載入完成的那一刻就停住時間，之後一格一格走，看怎麼接到首頁；slow 是每個檔案多等幾毫秒 */ hold?: boolean; slow?: number; /** 把金幣和升級打開來測 */ shop?: boolean; /** 把飛船塗裝打開來測 */ paint?: boolean; /** 挑戰模式固定用這個亂數種子，每次出的敵人才會一樣 */ seed?: number; /** 小遊戲的分包：late 很慢、flaky 前兩次失敗、gone 一直失敗、none 舊版平台（拿到整包） */ pack?: string; /** 打開之前先做的事，例如擋住某些檔案 */ before?: (page: Page) => Promise<unknown> }
+export interface Options { dir: string; engine: string; view: string; lang?: string; store?: Record<string, unknown>; script?: string; hash?: string; dpr?: number; /** 載入完成的那一刻就停住時間，之後一格一格走，看怎麼接到首頁；slow 是每個檔案多等幾毫秒 */ hold?: boolean; slow?: number; /** 把金幣和升級打開來測 */ shop?: boolean; /** 把飛船塗裝打開來測 */ paint?: boolean; /** 挑戰模式固定用這個亂數種子，每次出的敵人才會一樣 */ seed?: number; /** 小遊戲的分包：late 很慢、flaky 前兩次失敗、gone 一直失敗、none 舊版平台（拿到整包） */ pack?: string; /** 第一次打倒頭目的貼貼紙留著看，不要自動點掉 */ paste?: boolean; /** 打開之前先做的事，例如擋住某些檔案 */ before?: (page: Page) => Promise<unknown> }
 /** 照順序過了前 n 關的存檔；第 11 關開始是第二世界 */
 export const levelsDone = (n: number, more: object = {}) => ({
   version: 2, ship: 'comet', wave: 10, bosses: 1, dailies: 3, games: 9,
@@ -19,7 +19,7 @@ export const levelsDone = (n: number, more: object = {}) => ({
 });
 /** 這個資料夾是哪個平台的包；網頁版是 null。抖音多一個音樂的分包 */
 export const apiOf = (dir: string): 'wx' | 'tt' | null => (!existsSync(`${dir}/game.js`) ? null : existsSync(`${dir}/audio/game.js`) ? 'tt' : 'wx');
-export async function rig({ dir, engine, view, lang = 'hant', store = {}, script = '', hash, dpr = 1, hold = false, slow = 0, shop = false, paint = false, seed, pack = 'ok', before }: Options) {
+export async function rig({ dir, engine, view, lang = 'hant', store = {}, script = '', hash, dpr = 1, hold = false, slow = 0, shop = false, paint = false, seed, pack = 'ok', before, paste = false }: Options) {
   const api = apiOf(dir);
   const more = `${shop ? '&shop' : ''}${paint ? '&paint' : ''}${seed === undefined ? '' : `&seed=${seed}`}`;
   const site = await serve(dir);
@@ -127,6 +127,11 @@ export async function rig({ dir, engine, view, lang = 'hant', store = {}, script
       return T.phase;
     }, [p, more]);
     if (now !== p) throw new Error(`等不到 ${p}，現在是 ${now}`);
+    // 第一次打倒頭目會先演貼貼紙：和玩家一樣點一下跳過，才看得到結算
+    if (p === 'verdict' && !paste && (await run(() => (window as W).__trial.shows('paste')))) {
+      await tap(width / 2, height / 2);
+      await frames(more, true);
+    }
   };
   /** 從首頁走到第 n 世界的世界頁 */
   const toMap = async (n = 1, more = 70): Promise<void> => {
